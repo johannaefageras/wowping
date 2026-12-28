@@ -748,12 +748,12 @@
   color: var(--fg);
 }
 
-/* Låga fönster: quests får plats, varelsen krymper. Mobil har inget tomt hörn. */
+/* Låga fönster: quests får plats, varelsen krymper. På mobil rullar listan i stället. */
 @media (max-height: 720px) {
   [data-theme='wow'] .wow-wild .pic { width: 54px; height: 54px; }
   [data-theme='wow'] .wow-wild .info p { display: none; }
 }
-@media (max-height: 580px), (max-width: 600px) {
+@media (max-height: 580px) and (min-width: 601px) {
   [data-theme='wow'] #wow-corner { display: none; }
 }
 
@@ -900,3 +900,216 @@
   animation: wow-pop 0.5s steps(6) both;
 }
 [data-theme='wow'] #wow-levelup.gift strong { font-size: clamp(2.2rem, 10vw, 3.8rem); color: var(--q); }
+
+/* ── Stallet ─────────────────────────────────────────────── */
+[data-theme='wow'] .wow-wild .to-stable {
+  margin-top: 8px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.8rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+[data-theme='wow'] #wow-levelup.gift .pic.wow-icon { width: 192px; height: 192px; margin: 12px auto; }
+[data-theme='wow'] :is(#wow-stable, #wow-shop) {
+  width: min(720px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 3px solid var(--bronze);
+  background: var(--stone);
+  color: hsl(44 40% 86%);
+  box-shadow: 0 0 0 3px #000, 0 24px 60px rgb(0 0 0 / 0.7);
+}
+[data-theme='wow'] :is(#wow-stable, #wow-shop)[open] { display: flex; flex-direction: column; }
+[data-theme='wow'] :is(#wow-stable, #wow-shop)::backdrop { background: rgb(0 0 0 / 0.72); }
+[data-theme='wow'] :is(#wow-stable, #wow-shop) header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 3px solid var(--bronze);
+}
+[data-theme='wow'] :is(#wow-stable, #wow-shop) h2 { font: 700 1.4rem var(--font-head); color: var(--fg); }
+[data-theme='wow'] :is(#wow-stable, #wow-shop) .count { font-size: 0.85rem; color: hsl(40 20% 72%); }
+[data-theme='wow'] :is(#wow-stable, #wow-shop) button { font: inherit; cursor: pointer; }
+[data-theme='wow'] :is(#wow-stable, #wow-shop) .shut,
+[data-theme='wow'] :is(#wow-stable, #wow-shop) .ride {
+  padding: 7px 14px;
+  border: 2px solid var(--bronze);
+  background: var(--stone-hi);
+  color: var(--fg);
+  font-size: 0.85rem;
+}
+[data-theme='wow'] :is(#wow-stable, #wow-shop) .shut { margin-left: auto; }
+[data-theme='wow'] :is(#wow-stable, #wow-shop) .shut:hover,
+[data-theme='wow'] :is(#wow-stable, #wow-shop) .ride:hover:enabled { border-color: var(--bronze-hi); }
+[data-theme='wow'] :is(#wow-stable, #wow-shop) .ride { margin-top: 12px; }
+[data-theme='wow'] :is(#wow-stable, #wow-shop) .ride:disabled { color: hsl(40 14% 66%); cursor: default; }
+[data-theme='wow'] :is(#wow-stable, #wow-shop) button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+[data-theme='wow'] #wow-stable .show {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  align-items: center;
+  gap: 20px;
+  padding: 16px 18px;
+  background: radial-gradient(circle at 118px 50%, color-mix(in srgb, var(--q) 26%, transparent), transparent 260px);
+}
+[data-theme='wow'] #wow-stable .frame { display: grid; place-items: center; height: 184px; }
+[data-theme='wow'] #wow-stable .frame img { width: 184px; height: 184px; object-fit: contain; }
+[data-theme='wow'] #wow-stable .frame .wow-icon { width: 128px; height: 128px; }
+[data-theme='wow'] #wow-stable .frame b { font: 700 6rem var(--font-head); color: var(--q); }
+[data-theme='wow'] #wow-stable .info strong {
+  display: block;
+  font: 700 1.5rem/1.15 var(--font-head);
+  color: var(--q);
+  overflow-wrap: anywhere;
+}
+[data-theme='wow'] #wow-stable .info small { font-size: 0.8rem; color: hsl(40 20% 72%); }
+[data-theme='wow'] #wow-stable .info p { margin-top: 8px; line-height: 1.4; }
+[data-theme='wow'] :is(#wow-stable, #wow-shop) .body { overflow-y: auto; min-height: 0; padding: 16px 18px 20px; border-top: 3px solid var(--bronze); }
+[data-theme='wow'] #wow-stable h3 { margin: 18px 0 8px; font: 700 0.95rem var(--font-head); color: var(--fg); }
+[data-theme='wow'] #wow-stable .shelf { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+[data-theme='wow'] #wow-stable .mounts .stall { aspect-ratio: 4 / 3; }
+[data-theme='wow'] #wow-stable .shelf.small { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); }
+[data-theme='wow'] #wow-stable .stall {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  aspect-ratio: 1;
+  padding: 6px;
+  border: 2px solid color-mix(in srgb, var(--q) 60%, #000);
+  background: hsl(226 26% 7%);
+}
+[data-theme='wow'] #wow-stable .stall img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+[data-theme='wow'] #wow-stable .stall .wow-icon { width: 40px; height: 40px; }
+[data-theme='wow'] #wow-stable .stall b { font: 700 2rem var(--font-head); color: var(--q); }
+[data-theme='wow'] #wow-stable .stall:hover { background: hsl(226 20% 14%); }
+[data-theme='wow'] #wow-stable .stall[aria-pressed='true'] { border-color: var(--q); box-shadow: 0 0 0 2px var(--q); }
+[data-theme='wow'] #wow-stable .stall.locked { border-color: color-mix(in srgb, var(--q) 28%, #000); }
+[data-theme='wow'] #wow-stable .locked :is(img, .wow-icon) { filter: brightness(0) opacity(0.55); }
+[data-theme='wow'] #wow-stable .stall.locked { background: hsl(226 14% 20%); }
+@media (max-width: 600px) {
+  [data-theme='wow'] #wow-stable .show { grid-template-columns: 112px 1fr; gap: 12px; padding: 12px; }
+  [data-theme='wow'] #wow-stable .frame { height: 112px; }
+  [data-theme='wow'] #wow-stable .frame img { width: 112px; height: 112px; }
+  [data-theme='wow'] #wow-stable .frame .wow-icon { width: 80px; height: 80px; }
+  [data-theme='wow'] #wow-stable .frame b { font-size: 4rem; }
+  [data-theme='wow'] #wow-stable .info strong { font-size: 1.15rem; }
+  [data-theme='wow'] #wow-stable .shelf { gap: 6px; }
+  [data-theme='wow'] #wow-stable .stall { padding: 3px; }
+  [data-theme='wow'] #wow-stable .mounts .stall { aspect-ratio: 1; }
+  [data-theme='wow'] :is(#wow-stable, #wow-shop) .count { white-space: nowrap; }
+}
+
+/* Infokortet för varje mount */
+[data-theme='wow'] #wow-stable .sheet {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 28px;
+  font-size: 0.85rem;
+}
+[data-theme='wow'] #wow-stable .bars {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: start;
+  align-items: center;
+  gap: 6px 12px;
+}
+[data-theme='wow'] #wow-stable .bars dd { display: flex; align-items: center; gap: 10px; }
+[data-theme='wow'] #wow-stable .bars span { flex: 1; height: 12px; border: 2px solid var(--bronze); background: #000; }
+[data-theme='wow'] #wow-stable .bars i { display: block; height: 100%; background: var(--q); }
+[data-theme='wow'] #wow-stable .bars b { width: 3ch; text-align: right; font-weight: 700; }
+[data-theme='wow'] #wow-stable .facts dt { font-weight: 700; color: var(--fg); }
+[data-theme='wow'] #wow-stable .facts dd { margin-bottom: 5px; line-height: 1.35; }
+[data-theme='wow'] #wow-stable .wish { grid-column: 1 / -1; line-height: 1.4; color: var(--q); }
+[data-theme='wow'] #wow-levelup .wish { max-width: 46ch; margin: 12px auto 0; line-height: 1.45; text-align: center; color: hsl(44 40% 86%); }
+@media (max-width: 600px), (max-height: 760px) {
+  /* Kortet tar plats: låt hela stallet rulla i stället för bara hyllan. */
+  [data-theme='wow'] :is(#wow-stable, #wow-shop)[open] { display: block; overflow-y: auto; }
+  [data-theme='wow'] :is(#wow-stable, #wow-shop) header { position: sticky; top: 0; z-index: 1; background: var(--stone); }
+  [data-theme='wow'] :is(#wow-stable, #wow-shop) .body { overflow: visible; }
+}
+@media (max-width: 600px) {
+  [data-theme='wow'] #wow-stable .sheet { grid-template-columns: 1fr; }
+}
+
+/* ── Guld, silver och koppar ─────────────────────────────── */
+[data-theme='wow'] .wow-coins { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+[data-theme='wow'] .wow-coins b { font-weight: 700; }
+[data-theme='wow'] .wow-coins i {
+  width: 12px;
+  height: 12px;
+  margin-right: 5px;
+  background: linear-gradient(#fff, #fff) 3px 3px / 3px 3px no-repeat, var(--coin);
+  clip-path: polygon(25% 0, 75% 0, 75% 12%, 88% 12%, 88% 25%, 100% 25%, 100% 75%, 88% 75%, 88% 88%, 75% 88%, 75% 100%, 25% 100%, 25% 88%, 12% 88%, 12% 75%, 0 75%, 0 25%, 12% 25%, 12% 12%, 25% 12%);
+}
+[data-theme='wow'] .wow-coins i:last-child { margin-right: 0; }
+[data-theme='wow'] .wow-coins .g { --coin: hsl(45 100% 50%); }
+[data-theme='wow'] .wow-coins .s { --coin: hsl(215 14% 70%); }
+[data-theme='wow'] .wow-coins .k { --coin: hsl(22 62% 50%); }
+[data-theme='wow'] #wow-purse {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 0;
+  border-bottom: 2px solid var(--bronze);
+  background: hsl(226 26% 7%);
+  color: hsl(44 40% 90%);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+[data-theme='wow'] #wow-purse:hover { background: var(--stone-hi); }
+[data-theme='wow'] #wow-purse:focus-visible { outline: 2px solid var(--fg); outline-offset: -4px; }
+[data-theme='wow'] #wow-purse .to-shop { color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
+[data-theme='wow'] #wow-purse .gain { color: hsl(113 80% 60%); font-weight: 700; white-space: nowrap; }
+[data-theme='wow'] .wow-gold {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 4px;
+  padding: 12px 18px 12px 14px;
+  border: 2px solid var(--fg);
+  background: hsl(226 40% 8%);
+}
+[data-theme='wow'] .wow-gold > .wow-icon { width: 48px; height: 48px; }
+[data-theme='wow'] .wow-gold > div > span { display: block; color: hsl(44 40% 86%); }
+[data-theme='wow'] .wow-gold > div > .wow-coins { display: flex; margin-top: 4px; font-size: 1.25rem; color: var(--fg); }
+[data-theme='wow'] #wow-levelup .purse { color: var(--fg); font-weight: 700; }
+[data-theme='wow'] #wow-shop { width: min(560px, calc(100vw - 24px)); }
+[data-theme='wow'] #wow-shop .say { padding: 12px 18px; color: var(--fg); }
+[data-theme='wow'] #wow-shop .body { margin: 0; padding: 0 18px; list-style: none; }
+[data-theme='wow'] #wow-shop li {
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+}
+[data-theme='wow'] #wow-shop li + li { border-top: 2px solid var(--stone-hi); }
+[data-theme='wow'] #wow-shop .pic { width: 48px; height: 48px; }
+[data-theme='wow'] #wow-shop strong { color: hsl(44 40% 92%); }
+[data-theme='wow'] #wow-shop li p { margin-top: 2px; font-size: 0.85rem; line-height: 1.35; color: hsl(40 20% 72%); }
+[data-theme='wow'] #wow-shop .ride { margin: 0; min-height: 40px; }
+[data-theme='wow'] #wow-shop .ride:disabled { opacity: 0.6; }
+[data-theme='wow'] #wow-shop .foot { padding: 12px 18px 16px; border-top: 3px solid var(--bronze); font-size: 0.8rem; color: hsl(40 20% 72%); }
+@media (max-width: 600px) {
+  /* Utan öppen chatt får vänlistan, djuret och questsen hela skärmen. */
+  [data-theme='wow'] #app:not(.chat-active) #sidebar { flex: 0 1 auto; min-height: 0; max-height: 100%; }
+  [data-theme='wow'] #sidebar > * { flex-shrink: 0; }
+  [data-theme='wow'] #app:not(.chat-active) #chat-area { flex: 1 1 0; min-height: 0; overflow: hidden; }
+  [data-theme='wow'] #app.chat-active.contacts-collapsed #wow-corner,
+  [data-theme='wow'] #app.chat-active.contacts-collapsed #wow-purse { display: none; }
+}

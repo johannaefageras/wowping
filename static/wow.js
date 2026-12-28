@@ -14,6 +14,12 @@
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  // Det här följer kontot (tabellen wow_saves). Resten gäller bara webbläsaren.
+  const SAVED = [
+    "purse", "paid", "pets", "companion", "wild", "wild-next", "wild-rare", "grip",
+    "quests", "achievements", "class-changes", "levels", "seen-dings", "seen-gifts",
+  ];
+
   const store = {
     get(key, fallback) {
       try {
@@ -27,6 +33,7 @@
       try {
         localStorage.setItem("ping-wow-" + key, JSON.stringify(v));
       } catch (e) {}
+      if (SAVED.includes(key)) saveSoon();
     },
   };
 
@@ -292,6 +299,7 @@
     ding: () =>
       play([[294, 0, 0.18], [440, 0.12, 0.18], [587, 0.24, 0.18], [740, 0.36, 0.22], [880, 0.5, 1.3], [587, 0.5, 1.3], [1175, 0.66, 1.4]]),
     achievement: () => play([[523, 0, 0.14], [784, 0.12, 0.6], [1047, 0.12, 0.6]], "triangle", 0.12),
+    coins: () => play([[1319, 0, 0.08], [1760, 0.07, 0.1], [1568, 0.15, 0.08], [2093, 0.22, 0.25]], "triangle", 0.1),
     nope: () => play([[196, 0, 0.12], [147, 0.12, 0.25]]),
   };
 
@@ -313,6 +321,7 @@
   const RE_ROLL = /slår \d+ \(1–\d+\)\.$/;
   const RE_DUEL = /^\* .+? utmanar .+? på duell! .+ \*$/;
   const RE_DING = /^\* DING! (.+?) når level (\d{1,3})! Grats! \*$/;
+  const RE_GOLD = /^\* (.+?) ger (.+?) ((?:\d{1,7}[gsk] ?)+)\. \*$/;
   const RE_LOOT =
     /^\* (.+?) får loot: \[(.+?)\] \((vanlig|ovanlig|sällsynt|episk|legendarisk)\)(?: \| ([\s\S]+?))? \*$/;
 
@@ -425,6 +434,18 @@
       }
       return;
     }
+    const gold = text.match(RE_GOLD);
+    if (gold) {
+      el.classList.add("wow-special");
+      const sum = parseMoney(gold[3]);
+      const card = node("div", "wow-only wow-gold");
+      const words = node("div");
+      words.append(node("span", "", `${gold[1]} ger ${gold[2]}`), coins(sum));
+      card.append(icon("gold"), words);
+      el.append(card);
+      if (!mine) receiveGold(ping, sum, gold[1]);
+      return;
+    }
     const action = text.match(RE_ACTION);
     if (action) {
       el.classList.add("wow-special");
@@ -475,7 +496,9 @@
       store.set("levels", levels);
       decorateFrames();
     }
-    if (mine) return;
+    if (!mine) whenLoaded(() => showDing(ping, level));
+  }
+  function showDing(ping, level) {
     const seen = store.get("seen-dings", []);
     if (seen.includes(ping.id) || !isOn()) return;
     store.set("seen-dings", seen.concat(ping.id).slice(-50));
@@ -487,6 +510,7 @@
     dingTimer = setTimeout(() => {
       dingWaiting = false;
       celebrate(level);
+      earnOnce("ding:" + ping.id, Math.min(level, 100) * G);
       achieve("ding");
     }, wait);
   }
@@ -496,12 +520,14 @@
       node("small", "", "Du har nått"),
       node("strong", "", `Level ${level}`),
       node("span", "", "+1 vishet · +1 ont i ryggen · −2 återhämtning"),
+      node("span", "purse", `+${Math.min(level, 100)} guld`),
       node("em", "", "Klicka för att fortsätta grinda"),
     ]);
     SOUND.ding();
   }
 
   function overlay(content, cls) {
+    closePanel();
     document.querySelectorAll(".wow-overlay").forEach((n) => n.remove());
     const o = node("div", "wow-only wow-overlay" + (cls ? " " + cls : ""));
     o.id = "wow-levelup";
@@ -553,6 +579,196 @@
     p.append(portraitIcon(userId));
     return p;
   }
+
+  // ── Sparfilen: guld, mounts, quests och achievements ───────
+  // Två enheter kan vara igång samtidigt. Därför jämförs det lokala med det som
+  // senast sparades (base), och bara skillnaden läggs på det som finns i molnet.
+  let loaded = false; // sparfilen är hämtad, eller gick inte att nå
+  let saveOff = false; // tabellen finns inte
+  let saving = null;
+  let saveTimer = null;
+  let applying = false;
+  const waiting = [];
+
+  // Körs först när sparfilen är hämtad, så att inget belönas två gånger.
+  function whenLoaded(fn) {
+    if (!isOn()) return;
+    if (loaded) fn();
+    else waiting.push(fn);
+  }
+  function snapshot() {
+    const out = {};
+    SAVED.forEach((k) => {
+      const v = store.get(k, null);
+      if (v !== null) out[k] = v;
+    });
+    if (out.purse == null) out.purse = PAY.start;
+    return out;
+  }
+  const same = (a, b) => canon(a) === canon(b);
+  // Postgres ändrar ordningen på nycklarna, så jämför dem sorterade.
+  const canon = (v) =>
+    JSON.stringify(v === undefined ? null : v, (_, x) =>
+      x && typeof x === "object" && !Array.isArray(x)
+        ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]]))
+        : x
+    );
+  const union = (a = [], b = [], key = (x) => x) => {
+    const have = new Set(a.map(key));
+    return a.concat(b.filter((x) => !have.has(key(x))));
+  };
+  function merge(base, local, cloud) {
+    const out = { ...cloud };
+    // Vanliga värden: det som ändrats här vinner, annars molnet.
+    SAVED.forEach((k) => {
+      if (!same(local[k], base[k])) out[k] = local[k];
+    });
+    out.pets = union(cloud.pets, local.pets, refKey);
+    ["achievements", "seen-dings", "seen-gifts"].forEach((k) => (out[k] = union(cloud[k], local[k])));
+
+    // Guld: lägg på skillnaden, men räkna inte samma belöning från två enheter.
+    const paid = { ...cloud.paid };
+    let diff = local.purse - (base.purse == null ? PAY.start : base.purse);
+    Object.entries(local.paid || {}).forEach(([id, c]) => {
+      const isNew = !Object.hasOwn(base.paid || {}, id);
+      if (isNew && Object.hasOwn(paid, id)) diff -= c;
+      else paid[id] = c;
+    });
+    // Dagliga belöningar behöver bara minnas några dagar.
+    const old = new Date(Date.now() - 4 * 86400000).toLocaleDateString("sv-SE");
+    Object.keys(paid).forEach((id) => /^(day|quest):/.test(id) && id.split(":")[1] < old && delete paid[id]);
+    out.paid = paid;
+    const had = cloud.purse == null ? PAY.start : cloud.purse;
+    out.purse = Math.max(0, Math.min(GOLD_CAP, had + diff));
+
+    const levels = { ...cloud.levels };
+    Object.entries(local.levels || {}).forEach(([id, l]) => {
+      if (!levels[id] || levels[id].at < l.at) levels[id] = l;
+    });
+    out.levels = levels;
+
+    const [a, b] = [local.quests, cloud.quests];
+    if (a && b) {
+      if (a.day !== b.day) out.quests = a.day > b.day ? a : b;
+      else {
+        const n = { ...b.n };
+        Object.entries(a.n).forEach(([id, x]) => (n[id] = Math.max(x, n[id] || 0)));
+        out.quests = { day: a.day, n, group: a.group || b.group, paid: a.paid || b.paid };
+      }
+    } else out.quests = a || b;
+    SAVED.forEach((k) => out[k] == null && delete out[k]);
+    return out;
+  }
+  function apply(data) {
+    applying = true;
+    SAVED.forEach((k) => store.set(k, data[k] === undefined ? null : data[k]));
+    applying = false;
+  }
+  function saveSoon() {
+    if (applying || !loaded || saveOff) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(syncSave, 1200);
+  }
+  function syncSave() {
+    if (saveOff || !currentUser || !isOn()) return Promise.resolve();
+    clearTimeout(saveTimer);
+    // En i taget. Det som ändras under tiden sparas i nästa varv.
+    if (!saving) {
+      const id = currentUser.id;
+      // Låset gör att två flikar inte sparar samma skillnad samtidigt.
+      const locks = navigator.locks;
+      saving = (locks ? locks.request("ping-wow-save", () => runSave(id)) : runSave(id))
+        .catch((e) => console.warn("Sparfilen gick inte att nå:", e.message))
+        .finally(() => (saving = null));
+    }
+    return saving;
+  }
+  async function runSave(id) {
+    for (let tries = 0; tries < 4; tries++) {
+      const { data: row, error } = await sb.from("wow_saves").select("data, rev").eq("user_id", id).maybeSingle();
+      if (!currentUser || currentUser.id !== id) return;
+      if (error) {
+        if (["42P01", "PGRST205"].includes(error.code)) saveOff = true;
+        throw error;
+      }
+      if (store.get("save-owner", null) !== id) return; // en annan flik har bytt konto
+      const cloud = row ? row.data : {};
+      // Kom förra sparningen fram utan att vi fick svar? Räkna då från den.
+      const sent = store.get("save-sent", null);
+      if (sent && (cloud.saves || []).includes(sent.id)) store.set("save-base", sent.local);
+      store.set("save-sent", null);
+      // Finns ingen sparfil i molnet laddas allt lokalt upp, även om den funnits förr.
+      const base = row ? store.get("save-base", {}) : {};
+      const local = snapshot();
+      const next = merge(base, local, cloud);
+      if (!row || !same(next, cloud)) {
+        const stamp = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        next.saves = (cloud.saves || []).concat(stamp).slice(-20);
+        store.set("save-sent", { id: stamp, local });
+        const q = row
+          ? sb.from("wow_saves").update({ data: next, rev: row.rev + 1 }).eq("user_id", id).eq("rev", row.rev).select("rev")
+          : sb.from("wow_saves").insert({ user_id: id, data: next }).select("rev");
+        const { data: done, error: failed } = await q;
+        if (!currentUser || currentUser.id !== id) return;
+        if (failed && failed.code !== "23505") throw failed;
+        // En annan enhet hann före: läs om och lägg ihop igen.
+        if (failed || !done || !done.length) continue;
+      }
+      // Något kan ha hänt medan vi väntade, så lägg även det ovanpå.
+      const now = snapshot();
+      const moved = !same(now, local);
+      const result = moved ? merge(local, now, next) : next;
+      store.set("save-base", next);
+      store.set("save-sent", null);
+      const changed = !same(result, now);
+      apply(result);
+      if (moved) saveSoon();
+      if (changed && loaded) redraw();
+      return;
+    }
+  }
+  function redraw() {
+    drawPurse();
+    drawQuests();
+    drawWild();
+    decorateFrames();
+  }
+  // Körs vid inloggning och när temat slås på.
+  async function openSave() {
+    const id = currentUser.id;
+    const owner = store.get("save-owner", null);
+    if (owner && owner !== id) {
+      // En annan användare i samma webbläsare: lägg undan den ena, ta fram den andra.
+      store.set("save-of-" + owner, {
+        base: store.get("save-base", {}),
+        sent: store.get("save-sent", null),
+        data: snapshot(),
+      });
+      const mine = store.get("save-of-" + id, { base: {}, sent: null, data: {} });
+      loaded = false;
+      apply(mine.data);
+      store.set("save-base", mine.base);
+      store.set("save-sent", mine.sent);
+    }
+    store.set("save-owner", id);
+    // Belöningar från tiden före sparfilen ska inte betalas ut igen.
+    if (!store.get("paid", null)) {
+      const paid = {};
+      store.get("achievements", []).forEach((a) => (paid["ach:" + a] = PAY.achievement));
+      store.get("seen-gold", []).forEach((g) => (paid["gold:" + g] = 0));
+      if (store.get("payday", "") === today()) paid["day:" + today()] = PAY.day;
+      store.set("paid", paid);
+    }
+    await Promise.race([syncSave(), new Promise((r) => setTimeout(r, 5000))]);
+    if (!currentUser || currentUser.id !== id || !isOn()) return;
+    loaded = true;
+    waiting.splice(0).forEach((fn) => fn());
+    drawCorner();
+    decorateFrames();
+    saveSoon();
+  }
+  document.addEventListener("visibilitychange", () => loaded && syncSave());
+  window.addEventListener("online", () => loaded && syncSave());
 
   // ── Avatarväljaren ─────────────────────────────────────────
   let picker = null;
@@ -700,11 +916,12 @@
   const baseEnterApp = enterApp;
   enterApp = async function (user) {
     if (isOn()) loadingScreen();
+    loaded = false;
     await baseEnterApp(user);
     if (!currentUser) return;
     loadOwnLook();
     shareLook();
-    drawCorner();
+    if (isOn()) openSave();
   };
 
   // Knappen är bunden direkt till openFileGallery, så rätta titeln efter klicket.
@@ -790,6 +1007,9 @@
     duel: ["Duellant", "Vinn en duell", "sword"],
     quests: ["Dagligt slit", "Klara alla dagens quests", "scroll"],
     collector: ["Djursamlare", "Fånga fem olika varelser", "egg"],
+    rich: ["Guldfeber", "Ha 500 guld samtidigt", "gold"],
+    generous: ["Rund under fötterna", "Ge bort guld", "gift"],
+    sink: ["Allt för ingenting", "Köp ingenting för tusen guld", "crate"],
     poke: ["Sluta peta", "Peta på ditt eget porträtt tills det tröttnar", "gloves"],
   };
   const toasts = node("div", "wow-only");
@@ -811,6 +1031,7 @@
     if (done.includes(id)) return;
     store.set("achievements", done.concat(id));
     achQueue.push(["Achievement upplåst", ...ACHIEVEMENTS[id]]);
+    earnOnce("ach:" + id, PAY.achievement);
     nextAchievement();
   }
 
@@ -827,11 +1048,11 @@
       }, 500);
       return;
     }
-    const [title, name, how, pic] = achQueue.shift();
+    const [title, name, how, pic, sound] = achQueue.shift();
     const t = toast(title, name, "ach", 3600);
     if (how) t.append(node("span", "", how));
     t.prepend(icon(pic));
-    SOUND.achievement();
+    SOUND[sound || "achievement"]();
     achTimer = setTimeout(() => {
       achTimer = null;
       nextAchievement();
@@ -839,13 +1060,187 @@
   }
 
   const sentAt = [];
-  function onSent() {
+  let paidAt = 0;
+  function onSent(ping) {
     achieve("whisper");
     const now = Date.now();
+    // Lite silver per viskning, men inte för att spamma eller flytta guld.
+    if (now - paidAt > 20000 && !RE_GOLD.test(ping.content || "")) {
+      paidAt = now;
+      earn(1000 + Math.floor(Math.random() * 3000));
+    }
     if (new Date().getHours() < 5) achieve("night");
     sentAt.push(now);
     while (now - sentAt[0] > 60000) sentAt.shift();
     if (sentAt.length >= 5) achieve("spam");
+  }
+
+  // ── Guld, silver och koppar ────────────────────────────────
+  // Allt räknas i koppar: 100 koppar = 1 silver, 100 silver = 1 guld.
+  const G = 10000;
+  const S = 100;
+  const GOLD_CAP = 9999999 * G;
+  const PAY = { start: 50 * G, day: 2 * G, quest: 3 * G, allQuests: 10 * G, duel: 2 * G, achievement: 5 * G };
+  const BOUNTY = { vanlig: 1 * G, ovanlig: 2 * G, sällsynt: 5 * G, episk: 12 * G, legendarisk: 40 * G };
+  const COINS = [["g", "guld", G], ["s", "silver", S], ["k", "koppar", 1]];
+  const purse = () => store.get("purse", PAY.start);
+  function split(c) {
+    const parts = [];
+    COINS.forEach(([short, name, worth]) => {
+      const n = Math.floor(c / worth);
+      c -= n * worth;
+      if (n) parts.push([short, name, n]);
+    });
+    return parts.length ? parts : [["k", "koppar", 0]];
+  }
+  const money = (c) => split(c).map(([short, , n]) => n + short).join(" ");
+  function coins(c) {
+    const box = node("span", "wow-coins");
+    box.setAttribute("role", "img");
+    box.setAttribute("aria-label", split(c).map(([, name, n]) => `${n} ${name}`).join(", "));
+    split(c).forEach(([short, , n]) => box.append(node("b", "", n.toLocaleString("sv-SE")), node("i", short)));
+    return box;
+  }
+  // "50", "50g", "1g 20s", "30 silver". Bara siffror räknas som guld.
+  function parseMoney(text) {
+    let sum = 0;
+    const rest = text.replace(/(\d{1,7})\s*(guld|silver|koppar|[gsk])?(?![\p{L}\d])/giu, (_, n, unit) => {
+      const [, , worth] = COINS.find(([short]) => short === (unit || "g")[0].toLowerCase());
+      sum += Number(n) * worth;
+      return "";
+    });
+    return rest.trim() ? 0 : sum;
+  }
+
+  const purseBtn = node("button", "wow-only");
+  purseBtn.id = "wow-purse";
+  purseBtn.type = "button";
+  purseBtn.title = "Öppna handlaren";
+  purseBtn.addEventListener("click", openShop);
+  $("#user-info").after(purseBtn);
+  let gainTimer = null;
+  function drawPurse(gain) {
+    if (!isOn() || !loaded) return;
+    purseBtn.replaceChildren(coins(purse()));
+    purseBtn.append(node("span", gain ? "gain" : "to-shop", gain ? "+" + money(gain) : "Handlaren"));
+    clearTimeout(gainTimer);
+    if (gain) gainTimer = setTimeout(drawPurse, 2600);
+  }
+  function earn(c) {
+    store.set("purse", Math.min(GOLD_CAP, purse() + c));
+    drawPurse(c);
+    if (purse() >= 500 * G) achieve("rich");
+  }
+  // Belöningar som bara får betalas ut en gång, oavsett enhet.
+  function earnOnce(id, c) {
+    const paid = store.get("paid", {});
+    if (Object.hasOwn(paid, id)) return false;
+    store.set("paid", { ...paid, [id]: c });
+    earn(c);
+    return true;
+  }
+  function spend(c) {
+    if (purse() < c) {
+      SOUND.nope();
+      return false;
+    }
+    store.set("purse", purse() - c);
+    drawPurse();
+    return true;
+  }
+  function dailyPay() {
+    if (isOn() && currentUser && loaded) earnOnce("day:" + today(), PAY.day);
+  }
+  // Pengar man får av en vän räknas en gång per meddelande.
+  function receiveGold(ping, amount, from) {
+    whenLoaded(() => {
+      if (!earnOnce("gold:" + ping.id, amount)) return;
+      achQueue.push([`${from} ger dig`, money(amount), "Rakt ner i påsen.", "gold", "coins"]);
+      nextAchievement();
+    });
+  }
+
+  // Handlaren. do() körs efter köpet, why() säger varför något inte går att köpa.
+  const wildHere = () => !!store.get("wild", null) && "Det sitter redan något i buskarna.";
+  function lure(rare) {
+    store.set("wild-rare", rare);
+    store.set("wild-next", 0);
+    closePanel();
+    drawWild();
+  }
+  const GOODS = [
+    { icon: "pizza", name: "Bete", price: 5 * G, text: "En kall pizzabit. Lockar fram nästa varelse direkt.", why: wildHere, do: () => lure(false) },
+    { icon: "gem", name: "Glittrigt bete", price: 20 * G, text: "Samma sak, men den som kommer är minst sällsynt.", why: wildHere, do: () => lure(true) },
+    {
+      icon: "gloves",
+      name: "Griphandskar",
+      price: 10 * G,
+      text: "Du behöver slå 20 mindre för att fånga nästa varelse.",
+      why: () => store.get("grip", false) && "Du har dem redan på dig.",
+      do() {
+        store.set("grip", true);
+        drawWild();
+        return "Handskarna sitter. Slå 20 mindre på nästa fångst.";
+      },
+    },
+    {
+      icon: "hammer",
+      name: "Reparera rustningen",
+      price: 75 * S,
+      text: "Efter alla gånger du stod i elden.",
+      do: () => pick(["Klart. Den var hel från början.", "Smeden suckar. Klart.", "Lagad. Den luktar fortfarande eld."]),
+    },
+    {
+      icon: "crate",
+      name: "Ingenting, deluxe",
+      price: 1000 * G,
+      text: "Mer ingenting. Dyrare ingenting. Inga återköp.",
+      do() {
+        achieve("sink");
+        return "Du köpte ingenting. För tusen guld. Handlaren går i pension.";
+      },
+    },
+  ];
+  function openShop() {
+    const { s, head } = openPanel("wow-shop", "Handlaren");
+    const balance = node("span", "count");
+    $("h2", head).after(balance);
+    const say = node("p", "say", "Tid är pengar, vän.");
+    say.setAttribute("role", "status");
+    const list = node("ul", "body");
+    const rows = GOODS.map((g) => {
+      const li = node("li");
+      const info = node("div", "info");
+      const note = node("p");
+      info.append(node("strong", "", g.name), note);
+      const buy = node("button", "ride");
+      buy.type = "button";
+      buy.setAttribute("aria-label", `Köp ${g.name} för ${money(g.price)}`);
+      buy.append(coins(g.price));
+      buy.addEventListener("click", () => {
+        if (!spend(g.price)) return;
+        const line = g.do();
+        if (line) {
+          say.textContent = line;
+          SOUND.coins();
+          refresh();
+        }
+      });
+      li.append(icon(g.icon, "pic"), info, buy);
+      list.append(li);
+      return () => {
+        const no = g.why && g.why();
+        note.textContent = no || g.text;
+        buy.disabled = !!no || purse() < g.price;
+      };
+    });
+    const refresh = () => {
+      balance.replaceChildren(coins(purse()));
+      rows.forEach((r) => r());
+    };
+    refresh();
+    s.append(say, list, node("p", "foot", "Skicka guld till en vän med /gold 20 i chatten."));
+    s.showModal();
   }
 
   // ── Kommandon (finns bara när temat är på) ─────────────────
@@ -925,6 +1320,25 @@
     },
     { name: "avatar", summary: "välj avatar", run: openPicker },
     {
+      name: "gold",
+      arg: "summa",
+      summary: "ge guld till din vän, till exempel /gold 20 eller /gold 1g 50s. Utan summa visas din påse",
+      async run(ctx, args) {
+        if (!args.trim()) return ctx.systemLine(`Du har ${money(purse())}.`);
+        const sum = parseMoney(args);
+        if (!sum) return ctx.systemLine("så här: /gold 20 eller /gold 1g 50s");
+        if (sum > purse()) {
+          SOUND.nope();
+          return ctx.systemLine(`Du har bara ${money(purse())}. Gå och grinda.`);
+        }
+        if (!(await sendLine(`* ${me()} ger ${them()} ${money(sum)}. *`))) return;
+        spend(sum);
+        SOUND.coins();
+        achieve("generous");
+      },
+    },
+    { name: "shop", summary: "öppna handlaren", run: openShop },
+    {
       name: "played",
       summary: "visa total speltid med din vän",
       async run(ctx) {
@@ -974,6 +1388,8 @@
     "Du kan skicka loot med /loot. Utnyttja det med omdöme.",
     "Hearthstone har cooldown. Det har du också. Ta en paus.",
     "Commit först, pulla sen.",
+    "Guld växer inte på träd. Det växer på quests.",
+    "Silver är också pengar. Säg det inte till någon.",
     "Om allt annat misslyckas: /dance.",
   ];
   // Platserna: fil, namn och vilken del av bilden som ska synas på smala skärmar.
@@ -1084,7 +1500,10 @@
         el.append(node("div", "wow-only wow-duel", text));
         if (live) {
           progress("duel");
-          if (win) achieve("duel");
+          if (win) {
+            earn(PAY.duel);
+            achieve("duel");
+          }
           (win ? SOUND.achievement : SOUND.nope)();
           scrollToBottom();
         }
@@ -1151,6 +1570,61 @@
       ["ingenting", "Ingenting", "legendarisk", "Han önskade sig det. Han fick det.", true],
     ].map(([id, name, rarity, text, gift]) => [id, { name, rarity, text, gift: !!gift }])
   );
+  // Infokorten: level, typ, [fart, komfort, lojalitet, kaos], förmåga, svaghet.
+  const STATS = ["Fart", "Komfort", "Lojalitet", "Kaos"];
+  const SHEETS = {
+    kundvagnen: [3, "Mark", [35, 10, 20, 85], "Vänstersväng", "Passiv. Går inte att stänga av.", "Grus och trottoarkanter"],
+    kontorsstolen: [5, "Mark", [20, 70, 60, 40], "Snurra", "Du vänder fienden ryggen. Elegant.", "Mattor"],
+    dammrattan: [4, "Mark", [55, 25, 75, 50], "Nysattack", "Alla inom fem meter missar sin tur.", "Robotdammsugaren"],
+    gaffeltrucken: [12, "Mark", [15, 45, 80, 55], "Lyft", "Höjer moralen. Och en pall.", "Förare utan truckkort"],
+    badankan: [8, "Vatten", [10, 40, 100, 5], "Lyssna", "Du förklarar buggen högt och löser den själv.", "Avloppet"],
+    sladdladan: [6, "Mark", [5, 15, 90, 65], "Rätt sladd", "3 % chans. Annars SCART.", "Storstädning"],
+    drakcykeln: [18, "Flygande, nästan", [60, 30, 65, 60], "Medvind", "Dubbel fart. Gäller aldrig på hemvägen.", "Hisingsbron i november"],
+    mosskon: [16, "Mark", [15, 85, 70, 15], "Idissla", "Läker 10 i minuten. Har ingen brådska.", "Lugg"],
+    reflexalgen: [20, "Mark", [70, 35, 30, 80], "Kliva ut", "Alla i närheten tvärnitar.", "Viltstängsel"],
+    robotdammsugaren: [14, "Mark", [25, 20, 55, 70], "Kartlägg", "Hittar varje rum. Väljer samma varje gång.", "Trösklar och strumpor"],
+    serverspindeln: [28, "Vägg och tak", [75, 20, 85, 60], "Lastbalansera", "Skadan delas på åtta ben.", "Kaffe i racket"],
+    fiskmasen: [26, "Flygande", [80, 15, 5, 100], "Störtdykning", "Stjäl en räkmacka från valfritt mål.", "Paraplyer"],
+    kaffegolemen: [30, "Mark", [65, 40, 75, 70], "Påtår", "Reser sig en gång till. Skakar.", "Koffeinfritt"],
+    kristalligelkotten: [27, "Mark", [30, 0, 60, 35], "Taggrustning", "Skadar alla som rör den. Även dig.", "Sadelmakare"],
+    molnrockan: [32, "Flygande", [70, 90, 65, 10], "Glid", "Ljudlös. Du märker inte att ni har startat.", "Soligt väder"],
+    sparvagnsmasken: [40, "Räls", [45, 55, 40, 75], "Ersättningstrafik", "Förvandlas till en buss. Den är full.", "Löv på spåret"],
+    stjarnhunden: [44, "Rymd", [95, 60, 100, 45], "Apport", "Hämtar pinnen. Och månen den låg på.", "Ekorrar i omloppsbana"],
+    hallucinationen: [42, "Oklart", [88, 50, 35, 99], "Självsäkerhet", "Träffar alltid. Fel mål.", "Källhänvisningar"],
+    dokumentationsdraken: [41, "Flygande", [20, 35, 95, 25], "Vägg av text", "Alla fiender somnar.", "Att bli uppdaterad"],
+    klockblackfisken: [45, "Vatten", [55, 45, 70, 65], "Tidsfrist", "Vrider tillbaka tiden tio minuter. Är ändå sen.", "Sommartid"],
+    axolotlen: [43, "Vatten", [50, 65, 85, 40], "Hotfix", "Växer ut igen efter varje krasch.", "Fredagsdeploy"],
+    zingo: [60, "Dit han vill", [90, 5, 12, 100], "Nedknuffning", "Välter allt på bordet. Tittar på dig under tiden.", "En tom kartong"],
+    tvillingdraken: [58, "Flygande", [92, 50, 88, 95], "Dubbelt svar", "Båda svarar samtidigt. Olika saker.", "Vem som får sitta fram"],
+    rattan: [57, "Där ni minst anar", [85, 10, 70, 100], "Dyka upp", "Går inte att glömma. Många har försökt.", "Inga kända"],
+    ingenting: [39, "Stillastående", [0, 2, 100, 0], "Ingenting", "Händer. Varje gång.", "Regn. Det är en kartong."],
+  };
+  Object.keys(SHEETS).forEach((id) => (MOUNTS[id].level = SHEETS[id][0]));
+  MOUNTS.ingenting.wish =
+    "Vi önskar dig stort lycka till på dina äventyr i den sadeln. Du kommer att behöva det. Den sitter på en kartong.";
+  const rank = (c) => cap(c.rarity) + (c.level ? ` · Level ${c.level}` : "");
+  function sheet(id) {
+    const [, type, values, skill, does, weak] = SHEETS[id];
+    const box = node("div", "sheet");
+    const bars = node("dl", "bars");
+    STATS.forEach((label, i) => {
+      const bar = node("dd");
+      const fill = node("i");
+      fill.style.width = values[i] + "%";
+      const track = node("span");
+      track.append(fill);
+      bar.append(track, node("b", "", values[i]));
+      bars.append(node("dt", "", label), bar);
+    });
+    const facts = node("dl", "facts");
+    [["Typ", type], [`Förmåga: ${skill}`, does], ["Svaghet", weak]].forEach(([k, v]) =>
+      facts.append(node("dt", "", k), node("dd", "", v))
+    );
+    box.append(bars, facts);
+    if (MOUNTS[id].wish) box.append(node("p", "wish", MOUNTS[id].wish));
+    return box;
+  }
+
   // Cloudinary skalar ner originalen, så att en ram på 90 px inte hämtar flera MB.
   const mountImage = (id, size = 256) =>
     `https://res.cloudinary.com/eijd191d/image/upload/w_${size},h_${size},c_limit,q_auto,f_auto/${id}.png`;
@@ -1177,8 +1651,29 @@
     if (store.get("pets", []).length >= 5) achieve("collector");
   }
 
+  // Samma stora ögonblick för gåvor och för det man fångar själv.
+  function celebrateCatch(c, title) {
+    const pic = c.own ? mountPicture(c.own, 768) : c.image ? creaturePicture(c, () => pic.remove()) : icon(c.pet, "pic");
+    if (c.own) pic.alt = c.name;
+    overlay(
+      [
+        node("small", "", title),
+        pic,
+        node("strong", "", c.name),
+        node("span", "", c.text ? `"${c.text}"` : ""),
+        ...(c.wish ? [node("p", "wish", c.wish)] : []),
+        node("em", "", c.pet ? "Klicka för att ta med den hem" : "Klicka för att sitta upp"),
+      ],
+      "gift q-" + RARITY[c.rarity]
+    );
+    SOUND.ding();
+  }
+
   // En gåva firas en gång per enhet, efter laddskärmen och ett eventuellt ding.
   function receiveGift(ping, id) {
+    whenLoaded(() => openGift(ping, id));
+  }
+  function openGift(ping, id) {
     const seen = store.get("seen-gifts", []);
     if (seen.includes(ping.id) || !isOn()) return;
     store.set("seen-gifts", seen.concat(ping.id).slice(-50));
@@ -1187,19 +1682,7 @@
     const m = MOUNTS[id];
     const show = () => {
       if (dingWaiting || $("#wow-loading") || $(".wow-overlay")) return setTimeout(show, 400);
-      const img = mountPicture(id, 768);
-      img.alt = m.name;
-      overlay(
-        [
-          node("small", "", "Ny mount"),
-          img,
-          node("strong", "", m.name),
-          node("span", "", `"${m.text}"`),
-          node("em", "", "Klicka för att sitta upp"),
-        ],
-        "gift q-" + RARITY[m.rarity]
-      );
-      SOUND.ding();
+      celebrateCatch({ ...m, own: id }, "Ny mount");
       drawWild();
     };
     setTimeout(show, 300);
@@ -1207,6 +1690,8 @@
 
   const ODDS = [["vanlig", 40], ["ovanlig", 28], ["sällsynt", 18], ["episk", 9], ["legendarisk", 5]];
   const NEED = { vanlig: 25, ovanlig: 40, sällsynt: 55, episk: 70, legendarisk: 85 };
+  const GRIP = 20;
+  const need = (c) => NEED[c.rarity] - (store.get("grip", false) ? GRIP : 0);
   const TRIES = 3;
   const RESPAWN = 10 * 60 * 1000;
 
@@ -1244,7 +1729,7 @@
     }
     if (ref.own) {
       const m = MOUNTS[ref.own];
-      return m && { name: m.name, rarity: m.rarity, text: m.text, own: ref.own };
+      return m && { ...m, own: ref.own };
     }
     const c = CRITTERS[ref.pet];
     return c && { name: c[0], rarity: c[1], text: c[2], pet: ref.pet };
@@ -1290,7 +1775,7 @@
   let wildRun = 0;
   async function drawWild() {
     const run = ++wildRun;
-    if (!isOn() || !currentUser) return;
+    if (!isOn() || !currentUser || !loaded) return;
     let wild = store.get("wild", null);
     const next = store.get("wild-next", 0);
     if (!wild && Date.now() >= next) {
@@ -1318,7 +1803,7 @@
           drawWild();
         })
       );
-      info.append(node("strong", "", c.name), node("small", "", cap(c.rarity)));
+      info.append(node("strong", "", c.name), node("small", "", rank(c).replace("Level", "Lv")));
       if (c.text) info.append(node("p", "", c.text));
     } else {
       info.append(node("p", "", "Det är lugnt. För lugnt."));
@@ -1326,7 +1811,7 @@
     card.append(info);
     wildBox.append(card);
     if (wild) {
-      const b = node("button", "catch", `Fånga (slå ${NEED[c.rarity]}+)`);
+      const b = node("button", "catch", `Fånga (slå ${need(c)}+)`);
       b.type = "button";
       b.addEventListener("click", () => tryCatch(wild, c));
       wildBox.append(b);
@@ -1337,22 +1822,141 @@
     n.setAttribute("role", "status");
     wildBox.append(n);
     if (c && c.image) wildBox.append(node("p", "source", "Mountdata från Blizzard Entertainment"));
+    const open = node("button", "to-stable", `Öppna stallet (${ownedMounts().length}/${Object.keys(MOUNTS).length})`);
+    open.type = "button";
+    open.addEventListener("click", openStable);
+    wildBox.append(open);
+  }
+
+  // ── Stallet: allt man har fångat eller fått ────────────────
+  const ownedMounts = () => store.get("pets", []).filter((p) => p.own && MOUNTS[p.own]);
+  let panel = null;
+  function closePanel() {
+    if (!panel) return;
+    const s = panel;
+    panel = null;
+    s.close();
+    s.remove();
+  }
+  function openPanel(id, name) {
+    closePanel();
+    closePicker();
+    const s = (panel = node("dialog", "wow-only"));
+    s.id = id;
+    s.setAttribute("aria-labelledby", id + "-title");
+    const head = node("header");
+    const title = node("h2", "", name);
+    title.id = id + "-title";
+    const shut = node("button", "shut", "Stäng");
+    shut.type = "button";
+    shut.addEventListener("click", closePanel);
+    head.append(title, shut);
+    s.append(head);
+    s.addEventListener("click", (e) => e.target === s && closePanel());
+    // Händelsen kommer efteråt, så den får inte stänga en ny ruta.
+    s.addEventListener("close", () => panel === s && closePanel());
+    s.addEventListener("keydown", (e) => e.stopPropagation());
+    document.body.append(s);
+    return { s, head };
+  }
+  function openStable() {
+    const { s, head } = openPanel("wow-stable", "Stallet");
+    const has = (ref) => store.get("pets", []).some((p) => refKey(p) === refKey(ref));
+    const riding = (ref) => {
+      const now = store.get("companion", null);
+      return !!now && refKey(now) === refKey(ref);
+    };
+
+    $("h2", head).after(node("span", "count", `${ownedMounts().length} av ${Object.keys(MOUNTS).length} mounts`));
+
+    const show = node("section", "show");
+    const cells = new Map();
+    function look(ref) {
+      const c = ref.own ? { ...MOUNTS[ref.own], own: ref.own } : { name: CRITTERS[ref.pet][0], rarity: CRITTERS[ref.pet][1], text: CRITTERS[ref.pet][2], pet: ref.pet };
+      const mine = has(ref);
+      const secret = !mine && c.gift;
+      cells.forEach((cell, key) => cell.setAttribute("aria-pressed", String(key === refKey(ref))));
+      show.className = "show q-" + RARITY[c.rarity] + (mine ? "" : " locked");
+      const frame = node("div", "frame");
+      frame.append(secret ? node("b", "", "?") : c.own ? mountPicture(c.own, 512) : icon(c.pet, "pic"));
+      const info = node("div", "info");
+      info.setAttribute("role", "status");
+      info.append(
+        node("strong", "", mine ? c.name : "???"),
+        node("small", "", mine ? rank(c) : cap(c.rarity)),
+        node("p", "", mine ? c.text : secret ? "Går inte att fånga. Bara att få." : `Inte fångad än. Kräver ${NEED[c.rarity]} eller mer.`)
+      );
+      if (mine) {
+        const b = node("button", "ride", riding(ref) ? "Ditt sällskap just nu" : c.own ? "Sitt upp" : "Ta med");
+        b.type = "button";
+        b.disabled = riding(ref);
+        b.addEventListener("click", () => {
+          store.set("companion", ref);
+          drawWild();
+          look(ref);
+          cells.get(refKey(ref)).focus({ preventScroll: true });
+        });
+        info.append(b);
+      }
+      show.replaceChildren(frame, info);
+      if (mine && c.own) show.append(sheet(c.own));
+    }
+    function shelf(label, cls, refs) {
+      const grid = node("div", "shelf " + cls);
+      grid.setAttribute("role", "group");
+      grid.setAttribute("aria-label", label);
+      refs.forEach((ref) => {
+        const m = ref.own ? MOUNTS[ref.own] : { name: CRITTERS[ref.pet][0], rarity: CRITTERS[ref.pet][1] };
+        const mine = has(ref);
+        const b = node("button", "stall q-" + RARITY[m.rarity] + (mine ? "" : " locked"));
+        b.type = "button";
+        b.title = mine ? m.name : "???";
+        b.setAttribute("aria-label", mine ? `${m.name}, ${m.rarity}` : `Okänd, ${m.rarity}`);
+        b.append(!mine && m.gift ? node("b", "", "?") : ref.own ? mountPicture(ref.own, 160) : icon(ref.pet, "pic"));
+        b.addEventListener("click", () => {
+          look(ref);
+          s.scrollTop = 0; // på mobilen rullar hela stallet, så visa kortet
+        });
+        cells.set(refKey(ref), b);
+        grid.append(b);
+      });
+      return grid;
+    }
+    const mountRefs = Object.keys(MOUNTS).map((own) => ({ own }));
+    const petRefs = Object.keys(CRITTERS).map((pet) => ({ pet }));
+    const body = node("div", "body");
+    body.append(
+      shelf("Mounts", "mounts", mountRefs),
+      node("h3", "", `Smådjur (${petRefs.filter(has).length} av ${petRefs.length})`),
+      shelf("Smådjur", "small", petRefs)
+    );
+    s.append(show, body);
+
+    const all = mountRefs.concat(petRefs);
+    const first = all.find(riding) || all.filter(has).pop() || all[0];
+    look(first);
+    s.showModal();
+    cells.get(refKey(first)).focus({ focusVisible: false });
+    s.scrollTop = 0;
   }
 
   function tryCatch(wild, c) {
     const n = 1 + Math.floor(Math.random() * 100);
     const rest = () => store.set("wild-next", store.get("wild-rare", false) ? 0 : Date.now() + RESPAWN);
-    if (n >= NEED[c.rarity]) {
+    if (n >= need(c)) {
       keep(wild.ref);
       rest();
+      store.set("grip", false);
+      earn(BOUNTY[c.rarity]);
       wildNote = `Du slog ${n}. Fångad!`;
-      SOUND.achievement();
+      celebrateCatch(c, `Du slog ${n}. Fångad!`);
     } else if (wild.tries > 1) {
       store.set("wild", { ref: wild.ref, tries: wild.tries - 1 });
       wildNote = `Du slog ${n}. Miss. ${wild.tries - 1} försök kvar.`;
       SOUND.nope();
     } else {
       store.set("wild", null);
+      store.set("grip", false);
       rest();
       wildNote = `Du slog ${n}. Den stack.`;
       SOUND.nope();
@@ -1407,9 +2011,10 @@
     });
     questBox.replaceChildren(node("h3", "", "Dagens quests"), list);
   }
-  function saveQuests(q, finished) {
+  function saveQuests(q, finished, id) {
     if (finished) {
-      achQueue.push(["Quest klar", finished, "", "scroll"]);
+      achQueue.push(["Quest klar", finished, `+${money(PAY.quest)}`, "scroll"]);
+      earnOnce(`quest:${q.day}:${id}`, PAY.quest);
       nextAchievement();
     }
     const paidNow = !q.paid && questList(q).every((x) => x.n >= x.max);
@@ -1418,6 +2023,7 @@
       // Belöning: nästa varelse kommer direkt och är minst sällsynt.
       store.set("wild-rare", true);
       store.set("wild-next", 0);
+      earnOnce(`quest:${q.day}:all`, PAY.allQuests);
       achieve("quests");
     }
     store.set("quests", q);
@@ -1425,19 +2031,20 @@
     if (paidNow) drawWild();
   }
   function progress(id, by = 1) {
-    if (!isOn() || !dailies().includes(id)) return;
+    if (!isOn() || !loaded || !dailies().includes(id)) return;
     const q = questState();
     const [text, max] = QUESTS[id];
     const before = q.n[id] || 0;
     if (before >= max) return;
     q.n[id] = before + by;
-    saveQuests(q, q.n[id] >= max ? text : null);
+    saveQuests(q, q.n[id] >= max ? text : null, id);
   }
   function groupProgress() {
+    if (!loaded) return whenLoaded(groupProgress);
     const q = questState();
     const finished = !q.group && groupCount >= GROUP;
     if (finished) q.group = true;
-    saveQuests(q, finished ? `Viska ${GROUP} gånger tillsammans` : null);
+    saveQuests(q, finished ? `Viska ${GROUP} gånger tillsammans` : null, "group");
   }
   async function loadGroupQuest() {
     const id = selectedContact.recipientId;
@@ -1469,7 +2076,7 @@
     if (roll) {
       if (Number(roll[1]) > 90) progress("roll");
     } else if (RE_LOOT.test(text)) progress("loot");
-    else if (RE_ACTION.test(text) && !RE_DING.test(text) && !RE_DUEL.test(text)) progress("emote");
+    else if (RE_ACTION.test(text) && !RE_DING.test(text) && !RE_DUEL.test(text) && !RE_GOLD.test(text)) progress("emote");
     const emojis = (text.match(/:e:[a-z-]+\/[a-zåäö-]+:/g) || []).length;
     if (emojis) progress("emoji", emojis);
   }
@@ -1486,6 +2093,13 @@
       run(ctx) {
         const rows = questList(questState()).map((x) => `${x.n >= x.max ? "[x]" : "[ ]"} ${x.text} (${x.n}/${x.max})`);
         ctx.systemLine("Dagens quests\n" + rows.join("\n") + "\nAlla tre lockar fram något sällsynt.");
+      },
+    },
+    {
+      name: "vault",
+      summary: "öppna stallet med alla dina mounts och djur",
+      run() {
+        openStable();
       },
     },
     {
@@ -1506,6 +2120,8 @@
   );
 
   function drawCorner() {
+    drawPurse();
+    dailyPay();
     drawQuests();
     drawWild();
   }
@@ -1523,7 +2139,10 @@
     if (on === wasOn) return;
     const first = wasOn === null;
     wasOn = on;
-    if (!on) closePicker();
+    if (!on) {
+      closePicker();
+      closePanel();
+    }
     translate(on);
     toggleCommands(on);
     if (on) {
@@ -1534,11 +2153,11 @@
         decorateFrames();
         shareLook();
         loadFriendLooks();
-        drawCorner();
+        openSave();
         // Ladda om chatten så att osedda ding firas och ryktet räknas.
         if (selectedContact && !first) loadPings();
       }
-      achieve("login");
+      whenLoaded(() => achieve("login"));
     }
   }
 

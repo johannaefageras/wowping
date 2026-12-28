@@ -828,3 +828,60 @@ drop trigger if exists on_file_archive_deleted on public.file_archive;
 create trigger on_file_archive_deleted
   before delete on public.file_archive
   for each row execute function public.handle_file_archive_delete();
+
+-- ============================================================
+-- 14. PRIVILEGES
+-- New Supabase projects no longer grant table access to the API roles by
+-- default, so it is stated here. RLS above still decides which rows are visible.
+-- Functions are callable by signed-in users only; trigger functions and the
+-- purge sweep are not callable through the API at all.
+-- ============================================================
+
+grant select, update on public.profiles to authenticated;
+grant select, insert, update, delete on public.contacts to authenticated;
+grant select, insert on public.pings to authenticated;
+grant select, insert on public.invites to authenticated;
+grant select on public.file_archive to authenticated;
+grant select, insert, update, delete on
+  public.profiles, public.contacts, public.pings, public.invites, public.file_archive
+  to service_role;
+
+revoke execute on all functions in schema public from public, anon;
+grant execute on function
+  public.dismiss_ping(uuid), public.create_invite(), public.redeem_invite(uuid),
+  public.mark_read(uuid), public.mark_delivered(uuid), public.set_disappearing(uuid, interval)
+  to authenticated;
+
+notify pgrst, 'reload schema';
+
+-- ============================================================
+-- 15. WOW SAVES
+-- Gold, mounts, achievements and quests in the Azeroth theme, one row per
+-- account and readable only by its owner. rev is an optimistic lock: a client
+-- only overwrites the version it has read. Idempotent.
+-- ============================================================
+
+create table if not exists public.wow_saves (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  data jsonb not null default '{}'::jsonb
+    check (jsonb_typeof(data) = 'object' and octet_length(data::text) < 300000),
+  rev integer not null default 1
+);
+
+alter table public.wow_saves enable row level security;
+
+drop policy if exists "Users can read own save" on public.wow_saves;
+create policy "Users can read own save" on public.wow_saves for select to authenticated
+  using (user_id = (select auth.uid()));
+drop policy if exists "Users can create own save" on public.wow_saves;
+create policy "Users can create own save" on public.wow_saves for insert to authenticated
+  with check (user_id = (select auth.uid()));
+drop policy if exists "Users can update own save" on public.wow_saves;
+create policy "Users can update own save" on public.wow_saves for update to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+revoke all on public.wow_saves from anon, authenticated;
+grant select, insert, update on public.wow_saves to authenticated;
+grant select, insert, update, delete on public.wow_saves to service_role;
+
+notify pgrst, 'reload schema';

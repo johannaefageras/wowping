@@ -1,7 +1,7 @@
 {
-  "name": "ping",
+  "name": "wow-ping",
   "version": "1.0.0",
-  "description": "A tiny web app for sharing texts, links, and files with a friend. No social media required.",
+  "description": "A tiny WoW-inspired web app for sharing texts, links, and files with a friend. No social media required.",
   "private": true,
   "type": "module",
   "license": "MIT",
