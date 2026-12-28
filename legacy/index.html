@@ -1,0 +1,903 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0a0a0a" />
+    <title>Ping</title>
+    <link rel="stylesheet" href="/style.css?v=9" />
+    <link rel="stylesheet" href="/wow.css?v=1" />
+    <link rel="manifest" href="/assets/manifest/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/assets/favicons/icon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicons/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/assets/favicons/apple-touch-icon.png" />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('ping-theme');
+          if (t) document.documentElement.setAttribute('data-theme', t);
+          var f = localStorage.getItem('ping-font');
+          if (f) document.documentElement.setAttribute('data-font', f);
+        } catch (e) {}
+      })();
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').catch(() => {});
+        });
+      }
+    </script>
+  </head>
+  <body>
+    <!-- Auth screen: login / signup / forgot / reset (terminal window) -->
+    <div id="auth-screen" class="hidden">
+      <div id="auth-box" role="group" aria-label="Inloggning">
+        <div id="auth-titlebar">
+          <span class="auth-dots" aria-hidden="true">
+            <span class="auth-dot"></span>
+            <span class="auth-dot"></span>
+            <span class="auth-dot"></span>
+          </span>
+          <span id="auth-titletext" aria-hidden="true"
+            >ping@web: <span id="auth-path">~/login</span></span
+          >
+        </div>
+
+        <div id="auth-body">
+          <div id="auth-invite-banner" class="auth-invite-banner hidden"></div>
+          <p id="auth-boot" aria-hidden="true">
+            <span class="boot-cmd">$ ping --auth</span><br />
+            <span class="boot-status">&check; ansluten.</span>
+            <span class="boot-greeting">v&auml;lkommen tillbaka.</span>
+          </p>
+
+          <div id="auth-tabs">
+            <button class="tab active" data-tab="login">logga in</button>
+            <button class="tab" data-tab="signup">skapa konto</button>
+          </div>
+
+          <form id="login-form">
+            <div class="field-row">
+              <span class="field-prefix" aria-hidden="true">&gt;</span>
+              <input
+                type="email"
+                id="login-email"
+                placeholder="E-post..."
+                autocomplete="email"
+                required
+              />
+            </div>
+            <div class="field-row">
+              <span class="field-prefix" aria-hidden="true">&gt;</span>
+              <input
+                type="password"
+                id="login-password"
+                placeholder="L&ouml;senord..."
+                autocomplete="current-password"
+                required
+              />
+            </div>
+            <button type="submit">
+              <svg
+                class="icon"
+                aria-hidden="true"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="m10 17 5-5-5-5" />
+                <path d="M15 12H3" />
+                <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+              </svg>
+              LOGGA IN
+            </button>
+            <a href="#" id="forgot-link">gl&ouml;mt l&ouml;senordet?</a>
+          </form>
+
+          <form id="forgot-form" class="hidden">
+            <div class="field-row">
+              <span class="field-prefix" aria-hidden="true">&gt;</span>
+              <input
+                type="email"
+                id="forgot-email"
+                placeholder="E-post..."
+                autocomplete="email"
+                required
+              />
+            </div>
+            <button type="submit">
+              <svg
+                class="icon"
+                aria-hidden="true"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+              SKICKA L&Auml;NK
+            </button>
+            <a href="#" id="forgot-back-link"
+              ><svg
+                class="icon"
+                aria-hidden="true"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="m12 19-7-7 7-7" />
+                <path d="M19 12H5" />
+              </svg>
+              tillbaka till inloggning</a
+            >
+          </form>
+
+          <form id="reset-form" class="hidden">
+            <div class="field-row">
+              <span class="field-prefix" aria-hidden="true">&gt;</span>
+              <input
+                type="password"
+                id="reset-password"
+                placeholder="Nytt l&ouml;senord (minst 6 tecken)..."
+                autocomplete="new-password"
+                required
+                minlength="6"
+              />
+            </div>
+            <div class="field-row">
+              <span class="field-prefix" aria-hidden="true">&gt;</span>
+              <input
+                type="password"
+                id="reset-password-confirm"
+                placeholder="Bekr&auml;fta l&ouml;senord..."
+                autocomplete="new-password"
+                required
+                minlength="6"
+              />
+            </div>
+            <button type="submit">
+              <svg
+                class="icon"
+                aria-hidden="true"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M20 6 9 17l-5-5" />
+              </svg>
+              SPARA L&Ouml;SENORD
+            </button>
+          </form>
+
+          <form id="signup-form" class="hidden">
+            <div class="field-row">
+              <span class="field-prefix" aria-hidden="true">&gt;</span>
+              <input
+                type="email"
+                id="signup-email"
+                placeholder="E-post..."
+                autocomplete="email"
+                required
+              />
+            </div>
+            <div class="field-row">
+              <span class="field-prefix" aria-hidden="true">&gt;</span>
+              <input
+                type="text"
+                id="signup-username"
+                placeholder="Anv&auml;ndarnamn..."
+                autocomplete="username"
+                required
+                pattern="[a-zA-Z0-9_]{3,20}"
+                title="3&ndash;20 tecken: bokst&auml;ver, siffror, understreck"
+              />
+            </div>
+            <div class="field-row">
+              <span class="field-prefix" aria-hidden="true">&gt;</span>
+              <input
+                type="password"
+                id="signup-password"
+                placeholder="L&ouml;senord (minst 6 tecken)..."
+                autocomplete="new-password"
+                required
+                minlength="6"
+              />
+            </div>
+            <button type="submit">
+              <svg
+                class="icon"
+                aria-hidden="true"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+              SKAPA KONTO
+            </button>
+          </form>
+
+          <div id="auth-error" class="hidden"></div>
+        </div>
+      </div>
+
+      <footer id="auth-footer">
+        <a href="/privacy">Integritetspolicy</a>
+        <span aria-hidden="true">&middot;</span>
+        <a href="/terms">Anv&auml;ndarvillkor</a>
+      </footer>
+    </div>
+
+    <!-- Main app -->
+    <div id="app" class="hidden">
+      <aside id="sidebar">
+        <div id="user-info">
+          <span id="current-username"></span>
+          <button id="settings-btn" aria-label="Inst&auml;llningar" title="Inst&auml;llningar">
+            <svg
+              class="icon"
+              aria-hidden="true"
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path
+                d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"
+              />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </button>
+        </div>
+
+        <div id="add-contact">
+          <form id="add-contact-form">
+            <input
+              type="text"
+              id="contact-search"
+              placeholder="S&ouml;k anv&auml;ndarnamn..."
+              autocomplete="off"
+            />
+            <button type="submit" aria-label="L&auml;gg till kontakt">
+              <svg
+                class="icon"
+                aria-hidden="true"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M5 12h14" />
+                <path d="M12 5v14" />
+              </svg>
+            </button>
+          </form>
+          <button type="button" id="invite-open-btn" class="invite-open-btn">
+            <svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H5.17L4 17.17z"/><path d="M12 9v4"/><path d="M12 7h.01"/></svg>
+            Bjud in via l&auml;nk
+          </button>
+          <div id="contact-search-result" class="hidden"></div>
+        </div>
+
+        <div id="pending-requests" class="hidden">
+          <h3>F&ouml;rfr&aring;gningar</h3>
+          <div id="pending-list"></div>
+        </div>
+
+        <div id="contacts-section">
+          <h3>Kontakter</h3>
+          <div id="contacts-list"></div>
+        </div>
+
+        <footer id="sidebar-footer">
+          <a href="/privacy" target="_blank" rel="noopener">Integritetspolicy</a>
+          <span aria-hidden="true">&middot;</span>
+          <a href="/terms" target="_blank" rel="noopener">Anv&auml;ndarvillkor</a>
+        </footer>
+      </aside>
+
+      <div id="chat-area">
+        <div id="chat-placeholder">
+          <p>V&auml;lj en kontakt f&ouml;r att b&ouml;rja pinga</p>
+        </div>
+
+        <div id="chat-view" class="hidden">
+          <header id="chat-header">
+            <button
+              id="mobile-contacts-toggle"
+              type="button"
+              aria-label="Visa kontakter"
+              aria-expanded="false"
+              title="Kontakter"
+            >
+              <svg
+                class="icon"
+                aria-hidden="true"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M8 6h13" />
+                <path d="M8 12h13" />
+                <path d="M8 18h13" />
+                <path d="M3 6h.01" />
+                <path d="M3 12h.01" />
+                <path d="M3 18h.01" />
+              </svg>
+            </button>
+            <h2 id="chat-contact-name"></h2>
+            <div class="disappearing-wrap">
+              <button
+                id="disappearing-btn"
+                type="button"
+                aria-haspopup="true"
+                aria-expanded="false"
+                aria-label="Försvinnande meddelanden"
+                title="Försvinnande meddelanden"
+              >
+                <svg
+                  id="disappearing-icon-on"
+                  class="icon hidden"
+                  aria-hidden="true"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <line x1="10" x2="14" y1="2" y2="2" />
+                  <line x1="12" x2="15" y1="14" y2="11" />
+                  <circle cx="12" cy="14" r="8" />
+                </svg>
+                <svg
+                  id="disappearing-icon-off"
+                  class="icon"
+                  aria-hidden="true"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M10 2h4" />
+                  <path d="M4.6 11a8 8 0 0 0 1.7 8.7 8 8 0 0 0 8.7 1.7" />
+                  <path d="M7.4 7.4a8 8 0 0 1 10.3 1 8 8 0 0 1 .9 10.2" />
+                  <path d="m2 2 20 20" />
+                  <path d="M12 12v-2" />
+                </svg>
+                <span id="disappearing-label" class="disappearing-label hidden">av</span>
+              </button>
+              <div id="disappearing-menu" class="hidden" role="menu">
+                <button type="button" role="menuitem" data-ttl="">Av</button>
+                <button type="button" role="menuitem" data-ttl="24 hours">24h</button>
+                <button type="button" role="menuitem" data-ttl="7 days">7d</button>
+              </div>
+            </div>
+            <button
+              id="gallery-btn"
+              type="button"
+              aria-label="Filer"
+              title="Filer"
+            >
+              <svg
+                class="icon"
+                aria-hidden="true"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M7 2h10" />
+                <path d="M5 6h14" />
+                <rect width="18" height="12" x="3" y="10" rx="2" />
+              </svg>
+            </button>
+          </header>
+
+          <main id="chat-main">
+            <div id="board"></div>
+            <div id="drop-zone">
+              <div id="drop-zone-inner">
+                <span class="drop-icon"
+                  ><svg
+                    class="icon"
+                    aria-hidden="true"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M12 17V3" />
+                    <path d="m6 11 6 6 6-6" />
+                    <path d="M19 21H5" /></svg
+                ></span>
+                <p>
+                  Sl&auml;pp filer eller
+                  <label for="file-input" class="file-label">klicka h&auml;r</label>
+                </p>
+              </div>
+            </div>
+          </main>
+
+          <footer>
+            <div id="command-hints" class="hidden" role="listbox" aria-label="Kommandon"></div>
+            <form id="text-form">
+              <textarea
+                id="text-input"
+                rows="1"
+                placeholder="Skriv ett meddelande eller klistra in en l&auml;nk..."
+                autocomplete="off"
+              ></textarea>
+
+              <div id="composer-toolbar">
+                <div class="composer-actions">
+                  <button type="button" class="composer-icon-btn" id="camera-btn" aria-label="Kamera" aria-haspopup="true" aria-expanded="false">
+                    <svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg>
+                  </button>
+                  <div id="camera-menu" class="composer-menu hidden" role="menu" aria-label="Kamera">
+                    <button type="button" class="composer-menu-item" id="image-upload-btn" role="menuitem">
+                      <svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                      Ladda upp en bild
+                    </button>
+                    <button type="button" class="composer-menu-item" id="image-capture-btn" role="menuitem">
+                      <svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                      Ta en bild
+                    </button>
+                  </div>
+                  <button type="button" class="composer-icon-btn" id="video-btn" aria-label="Video" aria-haspopup="true" aria-expanded="false">
+                    <svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>
+                  </button>
+                  <button type="button" class="composer-icon-btn" id="attach-btn" aria-label="Bifoga fil">
+                    <svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/></svg>
+                  </button>
+                  <button type="button" class="composer-icon-btn" id="emoji-btn" aria-label="Emoji" aria-haspopup="true" aria-expanded="false">
+                    <svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M18 13a6 6 0 0 1-6 5 6 6 0 0 1-6-5h12Z"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg>
+                  </button>
+                  <div
+                    id="emoji-picker"
+                    class="emoji-picker hidden"
+                    role="dialog"
+                    aria-label="Emoji"
+                  >
+                    <input
+                      type="text"
+                      id="emoji-search"
+                      class="emoji-search"
+                      placeholder="S&ouml;k emoji&hellip;"
+                      autocomplete="off"
+                      aria-label="S&ouml;k emoji"
+                    />
+                    <div id="emoji-cat-row" class="emoji-cat-row" aria-label="Kategorier"></div>
+                    <div id="emoji-cat-label" class="emoji-cat-label"></div>
+                    <div id="emoji-grid" class="emoji-grid" aria-label="Emoji"></div>
+                    <div id="emoji-status" class="emoji-status hidden"></div>
+                  </div>
+                  <div id="video-menu" class="composer-menu hidden" role="menu" aria-label="Video">
+                    <button type="button" class="composer-menu-item" id="video-pick-btn" role="menuitem">
+                      <svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>
+                      V&auml;lj en videofil
+                    </button>
+                    <button type="button" class="composer-menu-item" id="video-record-btn" role="menuitem">
+                      <svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
+                      Spela in en klipp
+                    </button>
+                  </div>
+                </div>
+
+                <div class="composer-meta">
+                  <span class="composer-hint">
+                    <svg class="kbd-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4v7a4 4 0 0 1-4 4H4"/><path d="m9 10-5 5 5 5"/></svg>
+                    f&ouml;r att skicka
+                  </span>
+                  <span class="composer-hint">
+                    <svg class="kbd-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-6a1 1 0 0 1 1-1h3.293a.707.707 0 0 0 .5-1.207l-7.086-7.086a1 1 0 0 0-1.414 0l-7.086 7.086a.707.707 0 0 0 .5 1.207H8a1 1 0 0 1 1 1z"/></svg>
+                    +
+                    <svg class="kbd-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4v7a4 4 0 0 1-4 4H4"/><path d="m9 10-5 5 5 5"/></svg>
+                    f&ouml;r att infoga en ny rad
+                  </span>
+                  <button type="submit" class="composer-send" aria-label="Skicka">
+                    <svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.714 3.048a.498.498 0 0 0-.683.627l2.843 7.627a2 2 0 0 1 0 1.396l-2.842 7.627a.498.498 0 0 0 .682.627l18-8.5a.5.5 0 0 0 0-.904z"/><path d="M6 12h16"/></svg>
+                  </button>
+                </div>
+              </div>
+            </form>
+
+            <input type="file" id="file-input" multiple hidden />
+            <input type="file" id="image-input" accept="image/*" hidden />
+            <input type="file" id="video-input" accept="video/*" hidden />
+          </footer>
+        </div>
+      </div>
+    </div>
+
+    <!-- Image preview lightbox (reused for all image pings) -->
+    <div id="lightbox" class="hidden" role="dialog" aria-modal="true" aria-label="Bildvisning">
+      <button id="lightbox-close" aria-label="Stäng">
+        <svg
+          class="icon"
+          aria-hidden="true"
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M18 6 6 18" />
+          <path d="m6 6 12 12" />
+        </svg>
+      </button>
+      <img id="lightbox-img" alt="" />
+    </div>
+
+    <!-- Cmd/Ctrl+K contact switcher -->
+    <div
+      id="kbd-palette"
+      class="hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Hoppa till kontakt"
+    >
+      <div id="kbd-palette-panel">
+        <div id="kbd-palette-input-row">
+          <span class="kbd-prompt" aria-hidden="true">&gt;</span>
+          <input
+            id="kbd-palette-input"
+            type="text"
+            placeholder="Hoppa till kontakt&hellip;"
+            autocomplete="off"
+            spellcheck="false"
+            aria-controls="kbd-palette-list"
+          />
+          <span class="kbd-esc-tag" aria-hidden="true">esc</span>
+        </div>
+        <div id="kbd-palette-list" role="listbox" aria-label="Kontakter"></div>
+        <div id="kbd-palette-foot" aria-hidden="true">
+          <span><kbd>&uarr;</kbd><kbd>&darr;</kbd> navigera</span>
+          <span><kbd>&crarr;</kbd> &ouml;ppna</span>
+          <span><kbd>esc</kbd> st&auml;ng</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Keyboard shortcuts cheatsheet (?) -->
+    <div
+      id="kbd-cheatsheet"
+      class="hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Kortkommandon"
+    >
+      <div id="kbd-cheatsheet-panel">
+        <div id="kbd-cheatsheet-titlebar">
+          <span class="tb-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <h2 id="kbd-cheatsheet-title">~/kortkommandon</h2>
+          <button id="kbd-cheatsheet-close" aria-label="St&auml;ng">
+            <svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div id="kbd-cheatsheet-body">
+          <h3 class="kbd-cheatsheet-heading">navigering</h3>
+          <div class="kbd-cheatsheet-row"><span>Hoppa till kontakt</span><span class="kbd-keys"><kbd class="kbd-mod"></kbd><kbd>K</kbd></span></div>
+          <div class="kbd-cheatsheet-row"><span>F&ouml;reg&aring;ende / n&auml;sta kontakt</span><span class="kbd-keys"><span class="kbd-combo"><kbd class="kbd-alt"></kbd><kbd>&uarr;</kbd></span><span class="kbd-combo"><kbd class="kbd-alt"></kbd><kbd>&darr;</kbd></span></span></div>
+          <div class="kbd-cheatsheet-row"><span>Fokusera skrivf&auml;ltet</span><span class="kbd-keys"><kbd>/</kbd></span></div>
+
+          <h3 class="kbd-cheatsheet-heading">&aring;tg&auml;rder</h3>
+          <div class="kbd-cheatsheet-row"><span>Inst&auml;llningar</span><span class="kbd-keys"><kbd class="kbd-mod"></kbd><kbd>,</kbd></span></div>
+          <div class="kbd-cheatsheet-row"><span>St&auml;ng ruta / lightbox</span><span class="kbd-keys"><kbd>esc</kbd></span></div>
+          <div class="kbd-cheatsheet-row"><span>Visa kortkommandon</span><span class="kbd-keys"><kbd>?</kbd></span></div>
+
+          <h3 class="kbd-cheatsheet-heading">i skrivf&auml;ltet</h3>
+          <div class="kbd-cheatsheet-row"><span>Slash-kommandon (/help, /theme &hellip;)</span><span class="kbd-keys"><kbd>/</kbd></span></div>
+          <div class="kbd-cheatsheet-row"><span>Skicka</span><span class="kbd-keys"><kbd>&crarr;</kbd></span></div>
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="gallery-modal"
+      class="hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Filer"
+    >
+      <div id="gallery-panel">
+        <div id="gallery-titlebar">
+          <span class="tb-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <h2 id="gallery-title">~/filer</h2>
+          <button id="gallery-close" aria-label="St&auml;ng">
+            <svg
+              class="icon"
+              aria-hidden="true"
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+        <div id="gallery-grid"></div>
+      </div>
+    </div>
+
+    <!-- Settings modal -->
+    <div
+      id="settings-modal"
+      class="hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-title"
+    >
+      <div id="settings-panel">
+        <div id="settings-titlebar">
+          <span class="tb-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <h2 id="settings-title">~/settings</h2>
+          <button type="button" id="settings-close" aria-label="St&auml;ng">
+            <svg
+              class="icon"
+              aria-hidden="true"
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div id="settings-body">
+          <nav id="settings-nav" role="tablist" aria-label="Inst&auml;llningskategorier">
+            <button type="button" class="settings-tab active" id="settings-tab-profile" role="tab" aria-selected="true" aria-controls="settings-panel-profile" data-settings-tab="profile">
+              <svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              Profil
+            </button>
+            <button type="button" class="settings-tab" id="settings-tab-appearance" role="tab" aria-selected="false" aria-controls="settings-panel-appearance" data-settings-tab="appearance" tabindex="-1">
+              <svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>
+              Utseende
+            </button>
+            <button type="button" class="settings-tab" id="settings-tab-security" role="tab" aria-selected="false" aria-controls="settings-panel-security" data-settings-tab="security" tabindex="-1">
+              <svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              S&auml;kerhet
+            </button>
+          </nav>
+
+          <div id="settings-content">
+            <section class="settings-panel-section" id="settings-panel-profile" role="tabpanel" aria-labelledby="settings-tab-profile" data-settings-panel="profile">
+              <header class="settings-section-header">
+                <h3>Profil</h3>
+                <p>Hantera ditt anv&auml;ndarnamn i Ping.</p>
+              </header>
+              <div class="settings-control-group">
+                <label for="username-input">Anv&auml;ndarnamn</label>
+                <input type="text" id="username-input" name="username" minlength="3" maxlength="20" pattern="[a-z0-9_]{3,20}" placeholder="anvandarnamn" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="username-hint username-msg" />
+                <p class="settings-help" id="username-hint">3&ndash;20 tecken. Endast a&ndash;z, 0&ndash;9 och _.</p>
+                <button type="button" id="username-save" class="settings-primary-btn">Spara</button>
+                <span id="username-msg" class="settings-msg hidden" role="status" aria-live="polite"></span>
+              </div>
+            </section>
+
+            <section class="settings-panel-section hidden" id="settings-panel-appearance" role="tabpanel" aria-labelledby="settings-tab-appearance" data-settings-panel="appearance">
+              <header class="settings-section-header">
+                <h3>Utseende</h3>
+                <p>Anpassa hur Ping ser ut och k&auml;nns.</p>
+              </header>
+              <div class="settings-control-group">
+                <span class="settings-control-label" id="font-picker-label">Typsnitt</span>
+                <div id="font-picker" role="radiogroup" aria-labelledby="font-picker-label">
+                  <button type="button" class="font-btn" data-font="argon" role="radio" aria-checked="false" style="font-family: 'Monaspace Argon', ui-monospace, monospace"><span class="font-preview">Ping_</span><span class="font-name">Argon</span></button>
+                  <button type="button" class="font-btn" data-font="krypton" role="radio" aria-checked="false" style="font-family: 'Monaspace Krypton', ui-monospace, monospace"><span class="font-preview">Ping_</span><span class="font-name">Krypton</span></button>
+                  <button type="button" class="font-btn" data-font="neon" role="radio" aria-checked="false" style="font-family: 'Monaspace Neon', ui-monospace, monospace"><span class="font-preview">Ping_</span><span class="font-name">Neon</span></button>
+                  <button type="button" class="font-btn" data-font="radon" role="radio" aria-checked="false" style="font-family: 'Monaspace Radon', ui-monospace, monospace"><span class="font-preview">Ping_</span><span class="font-name">Radon</span></button>
+                  <button type="button" class="font-btn" data-font="xenon" role="radio" aria-checked="false" style="font-family: 'Monaspace Xenon', ui-monospace, monospace"><span class="font-preview">Ping_</span><span class="font-name">Xenon</span></button>
+                </div>
+              </div>
+              <div class="settings-control-group">
+                <span class="settings-control-label" id="theme-picker-label">F&auml;rgtema</span>
+                <div id="theme-picker" role="radiogroup" aria-labelledby="theme-picker-label">
+                  <button type="button" class="swatch" data-theme="green" role="radio" aria-checked="false" style="--swatch: #33ff99"><span class="swatch-color"></span><span>Gr&ouml;n</span></button>
+                  <button type="button" class="swatch" data-theme="amber" role="radio" aria-checked="false" style="--swatch: #ffb000"><span class="swatch-color"></span><span>Amber</span></button>
+                  <button type="button" class="swatch" data-theme="cyan" role="radio" aria-checked="false" style="--swatch: #33ccff"><span class="swatch-color"></span><span>Cyan</span></button>
+                  <button type="button" class="swatch" data-theme="pink" role="radio" aria-checked="false" style="--swatch: #ff66cc"><span class="swatch-color"></span><span>Rosa</span></button>
+                  <button type="button" class="swatch" data-theme="red" role="radio" aria-checked="false" style="--swatch: #ff4444"><span class="swatch-color"></span><span>R&ouml;d</span></button>
+                  <button type="button" class="swatch" data-theme="paper" role="radio" aria-checked="false" style="--swatch: #e8e8e8"><span class="swatch-color"></span><span>Paper</span></button>
+                  <button type="button" class="swatch" data-theme="purple" role="radio" aria-checked="false" style="--swatch: #cc99ff"><span class="swatch-color"></span><span>Lila</span></button>
+                  <button type="button" class="swatch" data-theme="wow" role="radio" aria-checked="false" style="--swatch: #ffd100"><span class="swatch-color"></span><span>Azeroth</span></button>
+                </div>
+              </div>
+              <label class="settings-toggle">
+                <span><strong>Tysta ljud</strong><small>Spela inte upp ljud vid nya meddelanden eller fil&ouml;verf&ouml;ringar.</small></span>
+                <input type="checkbox" id="mute-toggle" />
+              </label>
+            </section>
+
+            <section class="settings-panel-section hidden" id="settings-panel-security" role="tabpanel" aria-labelledby="settings-tab-security" data-settings-panel="security">
+              <header class="settings-section-header">
+                <h3>S&auml;kerhet</h3>
+                <p>Uppdatera l&ouml;senordet f&ouml;r ditt konto.</p>
+              </header>
+              <button type="button" id="password-reveal" class="settings-secondary-btn" aria-expanded="false" aria-controls="password-fields">Byt l&ouml;senord</button>
+              <div id="password-fields" class="settings-control-group hidden">
+                <label for="new-password">Nytt l&ouml;senord</label>
+                <input type="password" id="new-password" name="new-password" minlength="6" placeholder="Minst 6 tecken" autocomplete="new-password" />
+                <label for="new-password-confirm">Bekr&auml;fta l&ouml;senord</label>
+                <input type="password" id="new-password-confirm" name="new-password-confirm" minlength="6" placeholder="Skriv l&ouml;senordet igen" autocomplete="new-password" />
+                <button type="button" id="password-save" class="settings-primary-btn">Uppdatera l&ouml;senord</button>
+                <span id="password-msg" class="settings-msg hidden" role="status" aria-live="polite"></span>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <div id="settings-footer">
+            <button type="button" id="logout-btn">
+              <svg
+                class="icon"
+                aria-hidden="true"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="m16 17 5-5-5-5" />
+                <path d="M21 12H9" />
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              </svg>
+              Logga ut
+            </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Video recording modal -->
+    <div id="record-modal" class="hidden" role="dialog" aria-modal="true" aria-label="Spela in video">
+      <div id="record-panel">
+        <div id="record-titlebar">
+          <span class="tb-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <h2 id="record-title">~/record</h2>
+          <button id="record-close" aria-label="St&auml;ng">
+            <svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div id="record-body">
+          <video id="record-video" playsinline></video>
+          <p id="record-status" class="record-status"></p>
+          <p id="record-error" class="record-error hidden"></p>
+          <div id="record-controls" class="record-controls">
+            <button type="button" id="record-start">Spela in</button>
+            <button type="button" id="record-stop" class="hidden">Stoppa</button>
+            <button type="button" id="record-send" class="hidden">Skicka</button>
+            <button type="button" id="record-again" class="hidden">Spela in igen</button>
+            <button type="button" id="record-cancel">Avbryt</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Photo capture modal -->
+    <div id="capture-modal" class="hidden" role="dialog" aria-modal="true" aria-label="Ta en bild">
+      <div id="capture-panel">
+        <div id="capture-titlebar">
+          <span class="tb-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <h2 id="capture-title">~/camera</h2>
+          <button id="capture-close" aria-label="St&auml;ng">
+            <svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div id="capture-body">
+          <video id="capture-video" muted autoplay playsinline></video>
+          <img id="capture-still" class="hidden" alt="Tagen bild" />
+          <p id="capture-status" class="capture-status"></p>
+          <p id="capture-error" class="capture-error hidden"></p>
+          <div id="capture-controls" class="capture-controls">
+            <button type="button" id="capture-snap">Ta bild</button>
+            <button type="button" id="capture-send" class="hidden">Skicka</button>
+            <button type="button" id="capture-retake" class="hidden">Ta om</button>
+            <button type="button" id="capture-cancel">Avbryt</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Invite modal: QR + link + countdown -->
+    <div
+      id="invite-modal"
+      class="hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Bjud in"
+    >
+      <div id="invite-panel">
+        <div id="invite-titlebar">
+          <span class="tb-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <h2 id="invite-title">~/invite</h2>
+          <button id="invite-close" aria-label="St&auml;ng">
+            <svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div id="invite-body">
+          <p class="invite-intro">Skanna eller dela l&auml;nken f&ouml;r att ansluta direkt.</p>
+          <div id="invite-qr" aria-hidden="true"></div>
+          <div id="invite-link-row">
+            <input id="invite-link-input" type="text" readonly aria-label="Inbjudningsl&auml;nk" />
+            <button id="invite-copy-btn" type="button">Kopiera</button>
+          </div>
+          <p id="invite-countdown" class="invite-countdown"></p>
+          <button id="invite-regen-btn" type="button" class="hidden">Skapa ny l&auml;nk</button>
+          <p id="invite-error" class="invite-error hidden"></p>
+        </div>
+      </div>
+    </div>
+
+    <audio id="ping-sound" preload="auto">
+      <source src="/assets/audio/ping.wav" type="audio/wav" />
+    </audio>
+
+    <script
+      src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.107.0/dist/umd/supabase.js"
+      integrity="sha384-CQbEv3UOeYwlaBLdPF5KqEagCP39Q1KpvJC6Gwa3UGjZAwMvpA+0TFxSSnrgb4MX"
+      crossorigin="anonymous"
+    ></script>
+    <script src="/assets/scripts/invite-url.js"></script>
+    <script src="/assets/scripts/qrcode.js"></script>
+    <script src="commands.js"></script>
+    <script src="keyboard.js"></script>
+    <script src="/app.js?v=13"></script>
+    <script src="/wow.js?v=1"></script>
+  </body>
+</html>

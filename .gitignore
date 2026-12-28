@@ -1,0 +1,63 @@
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Test and tooling caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Runtime/local data
+uploads/
+*.log
+
+# IDE/editor settings
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+
+# Brainstorm visual companion
+.superpowers/
+docs/superpowers/
+
+.claude/
+
+# Node / SvelteKit
+node_modules/
+/.svelte-kit
+/build
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+
+.DS_Store
+
+FIXES.md
+
+FEATURE_IDEAS.md
+# Playwright
+test-results
+playwright-report
+
+# Full Streamline Pixel download; only the built icons are committed
+pixel/
+
+# Netlify
+/dist
+.netlify

@@ -1,0 +1,5 @@
+# Ping on Netlify. Set SUPABASE_URL and SUPABASE_ANON_KEY under
+# Project configuration → Environment variables.
+[build]
+  command = "node scripts/build_netlify.mjs"
+  publish = "dist"

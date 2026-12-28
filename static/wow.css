@@ -1,0 +1,902 @@
+/* Azeroth-temat. Laddas efter style.css; allt utom .wow-only-regeln gäller bara
+   när <html data-theme="wow">. Färgvariablerna ligger i style.css med de andra
+   temana. */
+
+:root:not([data-theme='wow']) .wow-only {
+  display: none !important;
+}
+
+[data-theme='wow'] {
+  --stone: hsl(226 24% 11%);
+  --stone-hi: hsl(226 20% 17%);
+  --bronze: hsl(38 45% 38%);
+  --bronze-hi: hsl(42 62% 58%);
+  --ink: hsl(228 45% 3%);
+  --whisper: hsl(300 100% 78%);
+  --font-head: 'Monaspace Xenon', ui-monospace, monospace;
+  /* Pixelram: brons mellan två svarta linjer, inga rundade hörn. */
+  --frame: 0 0 0 2px var(--ink), inset 0 0 0 1px var(--ink), inset 2px 2px 0 1px hsl(42 40% 40% / 0.28);
+}
+
+/* Klassfärger */
+[data-theme='wow'] [data-class='warrior'] { --klass: hsl(28 42% 62%); }
+[data-theme='wow'] [data-class='paladin'] { --klass: hsl(334 82% 76%); }
+[data-theme='wow'] [data-class='hunter'] { --klass: hsl(88 54% 64%); }
+[data-theme='wow'] [data-class='rogue'] { --klass: hsl(56 100% 70%); }
+[data-theme='wow'] [data-class='priest'] { --klass: hsl(0 0% 96%); }
+[data-theme='wow'] [data-class='shaman'] { --klass: hsl(212 90% 62%); }
+[data-theme='wow'] [data-class='mage'] { --klass: hsl(193 80% 62%); }
+[data-theme='wow'] [data-class='warlock'] { --klass: hsl(241 78% 76%); }
+[data-theme='wow'] [data-class='monk'] { --klass: hsl(153 100% 50%); }
+[data-theme='wow'] [data-class='druid'] { --klass: hsl(29 100% 54%); }
+[data-theme='wow'] [data-class='deathknight'] { --klass: hsl(350 78% 60%); }
+[data-theme='wow'] [data-class='demonhunter'] { --klass: hsl(286 76% 64%); }
+[data-theme='wow'] [data-class='evoker'] { --klass: hsl(170 52% 50%); }
+
+[data-theme='wow'] ::selection {
+  background: var(--fg);
+  color: var(--ink);
+}
+
+/* CRT-känslan: svaga scanlines över allt. */
+[data-theme='wow'] body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  pointer-events: none;
+  background: repeating-linear-gradient(hsl(0 0% 0% / 0.16) 0 1px, transparent 1px 3px);
+}
+
+/* --- Inloggning --- */
+[data-theme='wow'] #auth-screen,
+[data-theme='wow'] #wow-loading {
+  background: var(--ink) var(--scene, url('/assets/wow/scene.png')) var(--scene-x, 50%) bottom / cover no-repeat;
+  image-rendering: pixelated;
+}
+[data-theme='wow'] #auth-screen {
+  flex-direction: column;
+  justify-content: safe center;
+  gap: 26px;
+}
+[data-theme='wow'] .wow-logo {
+  flex: none;
+  width: min(300px, 72vw);
+  text-align: center;
+}
+[data-theme='wow'] .wow-zone {
+  margin-bottom: 18px;
+  font: 700 clamp(1.4rem, 5vw, 2.1rem) / 1.2 var(--font-head);
+  color: var(--fg);
+  text-shadow: 2px 2px 0 var(--ink), -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink);
+}
+[data-theme='wow'] .wow-logo svg {
+  display: block;
+  width: 100%;
+}
+[data-theme='wow'] .wow-logo span {
+  display: block;
+  margin-top: 8px;
+  font: 700 0.95rem var(--font-head);
+  color: hsl(46 90% 84%);
+  text-shadow: 2px 2px 0 var(--ink), -1px -1px 0 var(--ink), 1px -1px 0 var(--ink), -1px 1px 0 var(--ink);
+}
+
+[data-theme='wow'] #auth-box,
+[data-theme='wow'] #settings-panel,
+[data-theme='wow'] #invite-panel,
+[data-theme='wow'] #gallery-panel,
+[data-theme='wow'] #record-panel,
+[data-theme='wow'] #capture-panel,
+[data-theme='wow'] #kbd-palette-panel,
+[data-theme='wow'] #kbd-cheatsheet-panel,
+[data-theme='wow'] .composer-menu,
+[data-theme='wow'] .emoji-picker,
+[data-theme='wow'] #command-hints,
+[data-theme='wow'] #disappearing-menu {
+  background: var(--stone);
+  border: 2px solid var(--bronze);
+  border-radius: 0;
+  box-shadow: var(--frame), 6px 6px 0 2px hsl(0 0% 0% / 0.45);
+}
+[data-theme='wow'] #auth-titlebar,
+[data-theme='wow'] #auth-body {
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+[data-theme='wow'] #auth-titlebar,
+[data-theme='wow'] #settings-titlebar,
+[data-theme='wow'] #invite-titlebar,
+[data-theme='wow'] #gallery-titlebar,
+[data-theme='wow'] #record-titlebar,
+[data-theme='wow'] #capture-titlebar,
+[data-theme='wow'] #kbd-cheatsheet-titlebar {
+  background: var(--stone-hi);
+  border-bottom: 2px solid var(--bronze);
+  border-radius: 0;
+}
+[data-theme='wow'] .auth-dot,
+[data-theme='wow'] .tb-dots i {
+  border-radius: 0;
+  transform: rotate(45deg) scale(0.75);
+}
+[data-theme='wow'] #auth-titletext,
+[data-theme='wow'] #auth-boot .boot-greeting,
+[data-theme='wow'] #auth-tabs .tab {
+  color: hsl(40 22% 62%);
+}
+[data-theme='wow'] #auth-tabs .tab.active { color: var(--fg); }
+[data-theme='wow'] #auth-tabs .tab::before,
+[data-theme='wow'] #auth-tabs .tab::after { color: var(--bronze); }
+[data-theme='wow'] #auth-boot .boot-status { color: hsl(120 90% 56%); }
+[data-theme='wow'] #auth-footer {
+  background: none;
+  border: 0;
+}
+[data-theme='wow'] #auth-footer,
+[data-theme='wow'] #auth-footer a { color: hsl(40 60% 86%); text-shadow: 1px 1px 0 var(--ink), -1px -1px 0 var(--ink), 1px -1px 0 var(--ink), -1px 1px 0 var(--ink); }
+[data-theme='wow'] #auth-tabs .tab { white-space: nowrap; }
+[data-theme='wow'] #add-contact-form input { min-width: 0; }
+[data-theme='wow'] .wow-special:has(.wow-ding) .meta { display: none; }
+
+/* --- Fält --- */
+[data-theme='wow'] .field-row,
+[data-theme='wow'] #add-contact-form input,
+[data-theme='wow'] #text-input,
+[data-theme='wow'] .emoji-search,
+[data-theme='wow'] #invite-link-input,
+[data-theme='wow'] .settings-panel-section input:not([type='checkbox']) {
+  background: var(--ink);
+  border: 2px solid var(--border);
+  border-radius: 0;
+  color: hsl(44 60% 90%);
+}
+[data-theme='wow'] .field-row input { color: inherit; }
+[data-theme='wow'] .field-row input:-webkit-autofill {
+  -webkit-text-fill-color: hsl(44 60% 90%);
+  -webkit-box-shadow: 0 0 0 1000px var(--ink) inset;
+  box-shadow: 0 0 0 1000px var(--ink) inset;
+}
+[data-theme='wow'] input::placeholder,
+[data-theme='wow'] #add-contact-form input::placeholder,
+[data-theme='wow'] .field-row input::placeholder,
+[data-theme='wow'] #text-input::placeholder { color: hsl(40 14% 52%); }
+[data-theme='wow'] .field-row:focus-within,
+[data-theme='wow'] #add-contact-form input:focus,
+[data-theme='wow'] #text-input:focus {
+  border-color: var(--bronze-hi);
+  box-shadow: none;
+}
+
+/* --- Knappar: rött med guldtext --- */
+[data-theme='wow'] #auth-body button[type='submit'],
+[data-theme='wow'] #add-contact-form button,
+[data-theme='wow'] .composer-send,
+[data-theme='wow'] .accept-btn,
+[data-theme='wow'] #invite-copy-btn,
+[data-theme='wow'] #invite-regen-btn,
+[data-theme='wow'] #logout-btn,
+[data-theme='wow'] .record-controls button,
+[data-theme='wow'] .capture-controls button,
+[data-theme='wow'] .settings-primary-btn,
+[data-theme='wow'] .settings-secondary-btn,
+[data-theme='wow'] .item.file-item .download-btn {
+  background: linear-gradient(hsl(2 72% 38%) 0 45%, hsl(2 78% 28%) 45% 100%);
+  border: 2px solid var(--bronze);
+  border-radius: 0;
+  box-shadow: 0 0 0 1px var(--ink), inset 0 0 0 1px hsl(2 80% 16%);
+  color: var(--fg);
+  font-family: var(--font-head);
+  font-weight: 700;
+  text-shadow: 1px 1px 0 var(--ink);
+}
+[data-theme='wow'] #auth-body button[type='submit']:hover,
+[data-theme='wow'] #add-contact-form button:hover,
+[data-theme='wow'] .composer-send:hover,
+[data-theme='wow'] .accept-btn:hover,
+[data-theme='wow'] #invite-copy-btn:hover,
+[data-theme='wow'] #invite-regen-btn:hover,
+[data-theme='wow'] #logout-btn:hover,
+[data-theme='wow'] #settings-footer #logout-btn:hover,
+[data-theme='wow'] .record-controls button:hover,
+[data-theme='wow'] .capture-controls button:hover,
+[data-theme='wow'] .settings-primary-btn:hover,
+[data-theme='wow'] .settings-secondary-btn:hover,
+[data-theme='wow'] .item.file-item .download-btn:hover {
+  background: linear-gradient(hsl(4 76% 46%) 0 45%, hsl(4 80% 35%) 45% 100%);
+  border-color: var(--bronze-hi);
+  color: hsl(50 100% 78%);
+}
+[data-theme='wow'] button:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+/* --- Sidopanelen: unit frames --- */
+[data-theme='wow'] #sidebar {
+  background: var(--stone);
+  border-right: 2px solid var(--bronze);
+}
+[data-theme='wow'] #user-info {
+  height: 72px;
+  background: var(--stone-hi);
+  border-bottom: 2px solid var(--bronze);
+  display: grid;
+  grid-template: auto auto / 48px 1fr auto;
+  align-content: center;
+  gap: 1px 12px;
+}
+[data-theme='wow'] #user-info .wow-portrait { grid-row: 1 / 3; cursor: pointer; }
+[data-theme='wow'] #user-info .wow-vitals { grid-column: 2; }
+[data-theme='wow'] #settings-btn { grid-area: 1 / 3 / 3 / 4; }
+[data-theme='wow'] #current-username {
+  font: 700 0.9rem var(--font-head);
+}
+[data-theme='wow'] #contacts-section h3,
+[data-theme='wow'] #pending-requests h3 {
+  font: 700 0.8rem var(--font-head);
+  color: var(--bronze-hi);
+  text-transform: none;
+  letter-spacing: 0;
+}
+[data-theme='wow'] .wow-portrait {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  background: hsl(226 30% 7%);
+  border: 2px solid var(--klass, var(--bronze));
+  box-shadow: 0 0 0 1px var(--ink);
+}
+[data-theme='wow'] .contact-item {
+  padding: 8px;
+  margin-bottom: 6px;
+  border: 2px solid transparent;
+  border-radius: 0;
+}
+[data-theme='wow'] .contact-item:hover { background: var(--stone-hi); }
+[data-theme='wow'] .contact-item.active {
+  background: var(--stone-hi);
+  border-color: var(--bronze);
+}
+[data-theme='wow'] .contact-item.outgoing { color: hsl(40 14% 60%); }
+[data-theme='wow'] .contact-item[data-recipient-id] .contact-left {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template: auto auto / 48px 1fr;
+  gap: 1px 12px;
+}
+[data-theme='wow'] .contact-item .presence-dot { display: none; }
+[data-theme='wow'] .contact-item .wow-portrait { grid-row: 1 / 3; }
+[data-theme='wow'] .contact-item .contact-name {
+  font: 700 0.9rem var(--font-head);
+  color: var(--klass, var(--fg));
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-theme='wow'] .wow-vitals { min-width: 0; }
+[data-theme='wow'] .wow-vitals small {
+  display: block;
+  font-size: 0.68rem;
+  color: hsl(40 18% 68%);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-theme='wow'] .wow-hp {
+  display: block;
+  height: 13px;
+  margin-top: 2px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 12px;
+  text-align: center;
+  color: hsl(0 0% 100%);
+  text-shadow: 1px 1px 0 var(--ink);
+  background: linear-gradient(hsl(118 70% 36%) 0 40%, hsl(118 78% 25%) 40%);
+  border: 1px solid var(--ink);
+}
+[data-theme='wow'] .wow-hp.off {
+  background: hsl(226 10% 24%);
+  color: hsl(40 14% 72%);
+}
+[data-theme='wow'] .unread-badge {
+  border-radius: 0;
+  background: var(--fg);
+  color: var(--ink);
+}
+[data-theme='wow'] .invite-open-btn {
+  border-radius: 0;
+  border-color: var(--border);
+}
+[data-theme='wow'] #sidebar-footer,
+[data-theme='wow'] #sidebar-footer a { color: hsl(40 12% 52%); }
+
+/* --- Chatten --- */
+[data-theme='wow'] #chat-placeholder {
+  color: hsl(46 80% 88%);
+  background: linear-gradient(hsl(226 40% 5% / 0.45), hsl(226 40% 5% / 0.45)), var(--scene, url('/assets/wow/scene.png')) var(--scene-x, 50%) bottom / cover no-repeat;
+  image-rendering: pixelated;
+}
+[data-theme='wow'] #chat-placeholder p {
+  padding: 10px 16px;
+  background: hsl(226 40% 5% / 0.88);
+  border: 2px solid var(--bronze);
+}
+[data-theme='wow'] #chat-header {
+  height: 72px;
+  background: var(--stone);
+  border-bottom: 2px solid var(--bronze);
+}
+[data-theme='wow'] #chat-header h2 {
+  font: 700 1.1rem var(--font-head);
+  letter-spacing: 0;
+}
+[data-theme='wow'] #board { gap: 4px; }
+[data-theme='wow'] .item:not(.system) {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+  padding: 5px 34px 5px 8px;
+}
+[data-theme='wow'] .item:not(.system):hover { background: hsl(226 24% 14% / 0.8); }
+[data-theme='wow'] .item .meta {
+  display: inline;
+  font-size: 0.72rem;
+  color: hsl(300 22% 62%);
+}
+[data-theme='wow'] .item .meta::after { content: ' '; }
+[data-theme='wow'] .item .content { display: inline; }
+[data-theme='wow'] .item .content,
+[data-theme='wow'] .wow-who {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--whisper);
+}
+[data-theme='wow'] .item.self .content,
+[data-theme='wow'] .item.self .wow-who { color: hsl(300 58% 86%); }
+[data-theme='wow'] .wow-who b { color: var(--klass, var(--fg)); }
+[data-theme='wow'] .ping-status { letter-spacing: 0; }
+[data-theme='wow'] .ping-status.read { color: hsl(120 80% 60%); }
+[data-theme='wow'] .dismiss-btn { color: hsl(40 12% 48%); }
+[data-theme='wow'] .day-separator { color: var(--bronze-hi); text-transform: none; opacity: 1; }
+[data-theme='wow'] .item.system {
+  color: hsl(56 100% 62%);
+  opacity: 1;
+  padding: 4px 8px;
+}
+[data-theme='wow'] .item.file-item .file-info,
+[data-theme='wow'] .video-meta { color: hsl(44 40% 88%); margin-top: 4px; }
+[data-theme='wow'] .item.file-item .file-size { color: hsl(40 14% 62%); }
+
+/* Emotes, /roll och loot-rader */
+[data-theme='wow'] .wow-special .content { display: none; }
+[data-theme='wow'] .wow-line {
+  display: inline;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: hsl(20 100% 64%);
+}
+[data-theme='wow'] .wow-line.roll { color: hsl(56 100% 62%); }
+[data-theme='wow'] .wow-line.loot { color: hsl(130 62% 58%); }
+
+/* Item-tooltip */
+[data-theme='wow'] .q-common { --q: hsl(0 0% 100%); }
+[data-theme='wow'] .q-uncommon { --q: hsl(113 100% 54%); }
+[data-theme='wow'] .q-rare { --q: hsl(210 100% 62%); }
+[data-theme='wow'] .q-epic { --q: hsl(277 88% 70%); }
+[data-theme='wow'] .q-legendary { --q: hsl(30 100% 52%); }
+[data-theme='wow'] .wow-item {
+  width: fit-content;
+  max-width: 340px;
+  margin: 8px 0 6px;
+  padding: 12px 16px 14px;
+  display: grid;
+  gap: 3px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: hsl(0 0% 96%);
+  background: hsl(232 50% 9%);
+  border: 2px solid var(--q);
+  box-shadow: 0 0 0 2px var(--ink), 6px 6px 0 2px hsl(0 0% 0% / 0.45);
+}
+[data-theme='wow'] .wow-item strong {
+  font: 700 1.12rem / 1.3 var(--font-head);
+  color: var(--q);
+}
+[data-theme='wow'] .wow-item-q { color: hsl(0 0% 70%); }
+[data-theme='wow'] .wow-item .flavor { color: var(--fg); }
+[data-theme='wow'] .wow-item a { color: var(--accent); }
+
+/* Ding i chatten */
+[data-theme='wow'] .wow-ding {
+  margin: 8px 0 6px;
+  padding: 14px;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  text-align: center;
+  color: hsl(46 80% 88%);
+  background: linear-gradient(90deg, transparent, hsl(40 80% 26% / 0.75) 50%, transparent);
+  border: solid transparent;
+  border-width: 2px 0;
+  border-image: linear-gradient(90deg, transparent, var(--bronze-hi) 50%, transparent) 1;
+}
+[data-theme='wow'] .wow-ding b { font: 700 0.95rem var(--font-head); color: var(--bronze-hi); }
+[data-theme='wow'] .wow-ding strong { font: 800 1.7rem / 1.2 var(--font-head); color: var(--fg); }
+[data-theme='wow'] .wow-ding span { font-size: 0.82rem; }
+
+[data-theme='wow'] #drop-zone-inner {
+  border: 2px dashed var(--bronze);
+  border-radius: 0;
+  background: hsl(226 24% 10%);
+  color: hsl(40 16% 64%);
+}
+[data-theme='wow'] #drop-zone .drop-icon {
+  border: 2px solid var(--bronze);
+  border-radius: 0;
+  color: var(--bronze-hi);
+}
+
+/* --- Action bar --- */
+[data-theme='wow'] #chat-view > footer {
+  background: var(--stone);
+  border-top: 2px solid var(--bronze);
+  padding-top: 0;
+}
+[data-theme='wow'] .composer-icon-btn {
+  background: var(--ink);
+  border: 2px solid var(--bronze);
+  border-radius: 0;
+  color: var(--bronze-hi);
+}
+[data-theme='wow'] .composer-icon-btn:hover {
+  background: var(--stone-hi);
+  border-color: var(--fg);
+  color: var(--fg);
+}
+[data-theme='wow'] .composer-hint { color: hsl(40 12% 56%); }
+
+[data-theme='wow'] #wow-rep {
+  position: relative;
+  height: 18px;
+  margin: 0 -20px 12px;
+  overflow: hidden;
+  background: var(--ink);
+  border-bottom: 2px solid var(--bronze);
+}
+[data-theme='wow'] #wow-rep i {
+  position: absolute;
+  inset: 0;
+  width: var(--pct, 0%);
+  background: linear-gradient(hsl(268 60% 52%) 0 45%, hsl(268 66% 38%) 45%);
+}
+[data-theme='wow'] #wow-rep[data-rank='4'] i {
+  background: linear-gradient(hsl(172 70% 40%) 0 45%, hsl(172 76% 28%) 45%);
+}
+/* Tjugo segment, som en XP-bar. */
+[data-theme='wow'] #wow-rep::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 2px), var(--ink) calc(5% - 2px) 5%);
+}
+[data-theme='wow'] #wow-rep span {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  color: hsl(0 0% 100%);
+  text-shadow: 1px 1px 0 var(--ink), -1px -1px 0 var(--ink), 1px -1px 0 var(--ink), -1px 1px 0 var(--ink);
+}
+[data-theme='wow'] #wow-rep.empty > * { visibility: hidden; }
+
+[data-theme='wow'] .hint-row.active,
+[data-theme='wow'] .hint-row:hover {
+  background: hsl(2 70% 28%);
+  color: var(--fg);
+}
+[data-theme='wow'] .composer-menu-item,
+[data-theme='wow'] .emoji-grid-cell,
+[data-theme='wow'] .emoji-cat-btn,
+[data-theme='wow'] #disappearing-menu button { border-radius: 0; }
+[data-theme='wow'] .composer-menu-item:hover,
+[data-theme='wow'] .emoji-grid-cell:hover,
+[data-theme='wow'] .emoji-cat-btn:hover,
+[data-theme='wow'] .emoji-cat-btn.sel { background: var(--stone-hi); }
+
+/* --- Inställningar --- */
+[data-theme='wow'] #settings-title,
+[data-theme='wow'] #invite-title,
+[data-theme='wow'] #gallery-title,
+[data-theme='wow'] #kbd-cheatsheet-title { color: var(--fg); }
+[data-theme='wow'] .settings-section-header h3 { font-family: var(--font-head); color: var(--fg); }
+[data-theme='wow'] #theme-picker .swatch-color,
+[data-theme='wow'] #font-picker .font-btn,
+[data-theme='wow'] .gallery-item,
+[data-theme='wow'] .settings-tab { border-radius: 0; }
+
+/* --- Laddskärm --- */
+[data-theme='wow'] #wow-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12vh 24px 7vh;
+  cursor: pointer;
+}
+[data-theme='wow'] #wow-loading .box { width: min(560px, 100%); text-align: center; }
+[data-theme='wow'] #wow-loading .bar {
+  height: 24px;
+  padding: 3px;
+  background: var(--ink);
+  border: 2px solid var(--bronze-hi);
+}
+[data-theme='wow'] #wow-loading .bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(hsl(42 100% 58%) 0 45%, hsl(34 90% 42%) 45%);
+  animation: wow-load 1.6s steps(16) both;
+}
+[data-theme='wow'] #wow-loading p {
+  margin: 12px auto 0;
+  width: fit-content;
+  padding: 6px 12px;
+  background: hsl(226 40% 5% / 0.78);
+  font-size: 0.9rem;
+  color: hsl(46 80% 92%);
+  text-shadow: 1px 1px 0 var(--ink), -1px -1px 0 var(--ink), 1px -1px 0 var(--ink), -1px 1px 0 var(--ink);
+}
+@keyframes wow-load { from { width: 0; } to { width: 100%; } }
+
+/* --- Level up --- */
+[data-theme='wow'] #wow-levelup {
+  position: fixed;
+  inset: 0;
+  z-index: 2100;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  cursor: pointer;
+  background: hsl(228 50% 3% / 0.86);
+}
+[data-theme='wow'] #wow-levelup .beam {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(300px, 60vw);
+  background: linear-gradient(90deg, transparent, hsl(44 100% 60% / 0.35) 30%, hsl(48 100% 82% / 0.6) 50%, hsl(44 100% 60% / 0.35) 70%, transparent);
+  animation: wow-beam 1.8s steps(14) both;
+}
+[data-theme='wow'] #wow-levelup .box {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: min(620px, 100%);
+  padding: 30px 20px;
+  text-align: center;
+  color: hsl(46 80% 92%);
+  background: linear-gradient(90deg, transparent, hsl(228 50% 5% / 0.94) 22% 78%, transparent);
+  border: solid;
+  border-width: 2px 0;
+  border-image: linear-gradient(90deg, transparent, var(--bronze-hi) 50%, transparent) 1;
+}
+[data-theme='wow'] #wow-levelup small { font: 700 1.1rem var(--font-head); }
+[data-theme='wow'] #wow-levelup strong {
+  font: 800 clamp(3rem, 14vw, 5.6rem) / 1 var(--font-head);
+  color: var(--fg);
+  text-shadow: 4px 4px 0 hsl(24 80% 16%);
+  animation: wow-pop 0.5s steps(6) both;
+}
+[data-theme='wow'] #wow-levelup span { font-size: 0.95rem; }
+[data-theme='wow'] #wow-levelup em { margin-top: 10px; font-style: normal; font-size: 0.78rem; color: hsl(40 18% 68%); }
+[data-theme='wow'] #wow-levelup .spark {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: var(--s);
+  height: var(--s);
+  background: hsl(48 100% 72%);
+  opacity: 0;
+  animation: wow-spark 2.2s var(--d) steps(22) infinite;
+}
+@keyframes wow-beam { from { transform: scaleX(0); opacity: 0; } 30% { opacity: 1; } to { transform: scaleX(1); opacity: 0.7; } }
+@keyframes wow-pop { from { transform: scale(2.2); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes wow-spark {
+  0% { transform: translate(calc(var(--x) * 0.3), 0); opacity: 1; }
+  100% { transform: translate(var(--x), -90vh); opacity: 0; }
+}
+
+/* --- Toasts --- */
+[data-theme='wow'] #wow-toasts {
+  position: fixed;
+  left: 50%;
+  top: 88px;
+  z-index: 2050;
+  display: grid;
+  gap: 8px;
+  width: min(380px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+[data-theme='wow'] .wow-toast {
+  display: grid;
+  gap: 2px;
+  padding: 12px 18px;
+  text-align: center;
+  background: hsl(226 34% 8%);
+  border: 2px solid var(--bronze-hi);
+  box-shadow: 0 0 0 2px var(--ink), 6px 6px 0 2px hsl(0 0% 0% / 0.45);
+  animation: wow-toast 0.3s steps(5) both;
+}
+[data-theme='wow'] .wow-toast small { font-size: 0.74rem; color: hsl(40 24% 72%); }
+[data-theme='wow'] .wow-toast strong { font: 700 1.05rem var(--font-head); color: var(--fg); }
+[data-theme='wow'] .wow-toast span { font-size: 0.8rem; color: hsl(44 40% 88%); }
+@keyframes wow-toast { from { transform: translateY(-16px); opacity: 0; } }
+
+@media (max-width: 600px) {
+  [data-theme='wow'] #sidebar { border-right: 0; border-bottom: 2px solid var(--bronze); max-height: 46vh; }
+  [data-theme='wow'] #app.chat-active.contacts-collapsed #sidebar { max-height: 74px; }
+  [data-theme='wow'] #chat-header { height: 62px; }
+  [data-theme='wow'] #wow-rep { margin-inline: -14px; }
+  [data-theme='wow'] #wow-toasts { top: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-theme='wow'] #wow-loading .bar i,
+  [data-theme='wow'] #wow-levelup *,
+  [data-theme='wow'] .wow-toast { animation: none; }
+}
+
+/* --- Hörnet: vild varelse och dagens quests --- */
+[data-theme='wow'] #contacts-section { min-height: 96px; }
+[data-theme='wow'] #wow-corner {
+  flex: none;
+  border-top: 2px solid var(--bronze);
+}
+[data-theme='wow'] #wow-corner section { padding: 12px 16px; }
+[data-theme='wow'] #wow-corner h3 {
+  margin-bottom: 8px;
+  font: 700 0.8rem var(--font-head);
+  color: var(--bronze-hi);
+}
+[data-theme='wow'] .wow-wild .card {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+[data-theme='wow'] .wow-wild .pic {
+  flex: none;
+  width: 90px;
+  height: 90px;
+  background: hsl(226 30% 7%);
+  border: 2px solid var(--q, var(--bronze));
+  box-shadow: 0 0 0 1px var(--ink);
+}
+[data-theme='wow'] .wow-wild .pic.wow-icon { object-fit: contain; }
+[data-theme='wow'] .wow-wild .pic.mount { object-fit: cover; }
+[data-theme='wow'] .wow-wild .info { min-width: 0; }
+[data-theme='wow'] .wow-wild strong {
+  display: block;
+  font: 700 0.88rem / 1.25 var(--font-head);
+  color: var(--q);
+  overflow-wrap: anywhere;
+}
+[data-theme='wow'] .wow-wild small { font-size: 0.7rem; color: hsl(40 14% 66%); }
+[data-theme='wow'] .wow-wild .info p {
+  margin-top: 4px;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: hsl(44 40% 86%);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+[data-theme='wow'] .wow-wild .catch {
+  width: 100%;
+  margin-top: 10px;
+  padding: 7px;
+  font: 700 0.82rem var(--font-head);
+  color: var(--fg);
+  text-shadow: 1px 1px 0 var(--ink);
+  cursor: pointer;
+  background: linear-gradient(hsl(2 72% 38%) 0 45%, hsl(2 78% 28%) 45% 100%);
+  border: 2px solid var(--bronze);
+  box-shadow: 0 0 0 1px var(--ink), inset 0 0 0 1px hsl(2 80% 16%);
+}
+[data-theme='wow'] .wow-wild .catch:hover {
+  background: linear-gradient(hsl(4 76% 46%) 0 45%, hsl(4 80% 35%) 45% 100%);
+  border-color: var(--bronze-hi);
+}
+[data-theme='wow'] .wow-wild .note,
+[data-theme='wow'] .wow-wild .source {
+  margin-top: 8px;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: hsl(40 18% 68%);
+}
+[data-theme='wow'] .wow-wild .source { margin-top: 2px; font-size: 0.65rem; }
+[data-theme='wow'] .wow-quests { border-top: 1px solid var(--border); }
+[data-theme='wow'] .wow-quests ul { list-style: none; display: grid; gap: 5px; }
+[data-theme='wow'] .wow-quests li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: hsl(44 40% 86%);
+}
+[data-theme='wow'] .wow-quests b { flex: none; color: hsl(40 18% 68%); }
+[data-theme='wow'] .wow-quests .done,
+[data-theme='wow'] .wow-quests .done b { color: hsl(120 72% 58%); }
+
+[data-theme='wow'] .wow-duel {
+  margin-top: 2px;
+  font: 700 0.95rem / 1.5 var(--font-head);
+  color: var(--fg);
+}
+
+/* Låga fönster: quests får plats, varelsen krymper. Mobil har inget tomt hörn. */
+@media (max-height: 720px) {
+  [data-theme='wow'] .wow-wild .pic { width: 54px; height: 54px; }
+  [data-theme='wow'] .wow-wild .info p { display: none; }
+}
+@media (max-height: 580px), (max-width: 600px) {
+  [data-theme='wow'] #wow-corner { display: none; }
+}
+
+/* --- Pixelikoner --- */
+/* Rutnätet är 1,5 enheter per pixel på en yta av 32, så bara multiplar av
+   21,33 px blir helt skarpa: 21,33 / 42,67 / 64 / 85,33. */
+[data-theme='wow'] .wow-icon { display: block; width: 42.67px; height: 42.67px; }
+
+[data-theme='wow'] .wow-item-head { display: flex; gap: 12px; align-items: center; margin-bottom: 6px; }
+[data-theme='wow'] .wow-item-head .wow-icon {
+  flex: none;
+  box-sizing: content-box;
+  padding: 2px;
+  background: hsl(226 30% 7%);
+  border: 2px solid var(--q);
+}
+[data-theme='wow'] .wow-item-q { display: block; }
+
+[data-theme='wow'] .wow-toast.ach {
+  grid-template-columns: 42.67px 1fr;
+  column-gap: 14px;
+  align-content: center;
+  text-align: left;
+}
+[data-theme='wow'] .wow-toast.ach .wow-icon { grid-row: 1 / 4; align-self: center; }
+[data-theme='wow'] .wow-toast.ach > :not(.wow-icon) { grid-column: 2; }
+
+/* Knapparna byter ikon med ren CSS; originalets svg göms bara i det här temat. */
+[data-theme='wow'] :is(#camera-btn, #video-btn, #attach-btn, #emoji-btn, #settings-btn, #gallery-btn, #disappearing-btn, #logout-btn, #invite-open-btn, .composer-send) > .icon {
+  display: none;
+}
+[data-theme='wow'] :is(#camera-btn, #video-btn, #attach-btn, #emoji-btn, #settings-btn, #gallery-btn, #disappearing-btn, #logout-btn, #invite-open-btn, .composer-send)::before {
+  content: '';
+  display: inline-block;
+  flex: none;
+  width: 21.33px;
+  height: 21.33px;
+  background: var(--ico) center / contain no-repeat;
+}
+[data-theme='wow'] #camera-btn { --ico: url('/assets/wow/icons/ui-camera.svg'); }
+[data-theme='wow'] #video-btn { --ico: url('/assets/wow/icons/ui-video.svg'); }
+[data-theme='wow'] #attach-btn { --ico: url('/assets/wow/icons/ui-attach.svg'); }
+[data-theme='wow'] #emoji-btn { --ico: url('/assets/wow/icons/ui-emoji.svg'); }
+[data-theme='wow'] .composer-send { --ico: url('/assets/wow/icons/ui-send.svg'); }
+[data-theme='wow'] #settings-btn { display: inline-flex; --ico: url('/assets/wow/icons/ui-settings.svg'); }
+[data-theme='wow'] #gallery-btn { --ico: url('/assets/wow/icons/chest.svg'); }
+[data-theme='wow'] #disappearing-btn { --ico: url('/assets/wow/icons/hourglass.svg'); }
+[data-theme='wow'] #disappearing-btn:not(.active)::before { filter: grayscale(1); opacity: 0.7; }
+[data-theme='wow'] #logout-btn { --ico: url('/assets/wow/icons/ui-logout.svg'); }
+[data-theme='wow'] #invite-open-btn { --ico: url('/assets/wow/icons/ui-summon.svg'); }
+
+[data-theme='wow'] #drop-zone .drop-icon {
+  width: 85.33px;
+  height: 85.33px;
+  border: 0;
+  background: url('/assets/wow/icons/chest.svg') center / contain no-repeat;
+}
+[data-theme='wow'] #drop-zone .drop-icon .icon { display: none; }
+
+[data-theme='wow'] #wow-corner h3 { display: flex; align-items: center; gap: 8px; }
+[data-theme='wow'] #wow-corner h3::before {
+  content: '';
+  width: 21.33px;
+  height: 21.33px;
+  background: url('/assets/wow/icons/lantern.svg') center / contain no-repeat;
+}
+[data-theme='wow'] #wow-corner .wow-quests h3::before { background-image: url('/assets/wow/icons/scroll.svg'); }
+
+[data-theme='wow'] .wow-credit { margin-top: 22px; font-size: 0.75rem; color: hsl(40 14% 62%); }
+[data-theme='wow'] .wow-credit a { color: var(--accent); }
+
+@media (max-height: 720px) {
+  [data-theme='wow'] .wow-wild .pic.wow-icon { width: 46.67px; height: 46.67px; }
+}
+@media (min-height: 721px) {
+  [data-theme='wow'] .wow-wild .pic.wow-icon { width: 89.33px; height: 89.33px; }
+}
+
+/* --- Avatarväljaren --- */
+[data-theme='wow'] #user-info .wow-portrait { padding: 0; }
+[data-theme='wow'] #user-info .wow-portrait:hover { border-color: var(--fg); }
+[data-theme='wow'] #wow-picker {
+  position: fixed;
+  z-index: 1500;
+  width: 292px;
+  max-height: calc(100dvh - 90px);
+  overflow-y: auto;
+  padding: 14px;
+  background: var(--stone);
+  border: 2px solid var(--bronze);
+  box-shadow: var(--frame), 6px 6px 0 2px hsl(0 0% 0% / 0.45);
+}
+[data-theme='wow'] #wow-picker .head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+[data-theme='wow'] #wow-picker .face {
+  flex: none;
+  padding: 3px;
+  background: hsl(226 30% 7%);
+  border: 2px solid var(--bronze);
+  cursor: pointer;
+}
+[data-theme='wow'] #wow-picker .face:active { transform: translate(1px, 1px); }
+[data-theme='wow'] #wow-picker .face .wow-icon { width: 64px; height: 64px; }
+[data-theme='wow'] #wow-picker strong { font: 700 1rem var(--font-head); color: var(--fg); }
+[data-theme='wow'] #wow-picker p { margin-top: 3px; font-size: 0.8rem; line-height: 1.35; color: hsl(44 40% 86%); }
+[data-theme='wow'] #wow-picker .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+[data-theme='wow'] #wow-picker .cell {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 0;
+  background: var(--ink);
+  border: 2px solid var(--border);
+  cursor: pointer;
+}
+[data-theme='wow'] #wow-picker .cell:hover { background: var(--stone-hi); border-color: var(--bronze-hi); }
+[data-theme='wow'] #wow-picker .cell[aria-pressed='true'] { border-color: var(--fg); background: hsl(45 60% 14%); }
+[data-theme='wow'] #wow-picker .reset {
+  width: 100%;
+  margin-top: 12px;
+  padding: 8px;
+  font: inherit;
+  font-size: 0.78rem;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+[data-theme='wow'] #wow-picker .reset:hover { text-decoration: underline; }
+[data-theme='wow'] #wow-picker .reset:disabled { color: hsl(40 12% 52%); cursor: default; text-decoration: none; }
+
+/* --- Egna mounts och gåvor --- */
+[data-theme='wow'] .wow-wild .pic.own { object-fit: contain; padding: 3px; }
+[data-theme='wow'] .wow-item-head .wow-icon.own { width: 72px; height: 72px; object-fit: contain; }
+[data-theme='wow'] #wow-levelup.gift img {
+  width: min(340px, 64vw, 42vh);
+  height: min(340px, 64vw, 42vh);
+  object-fit: contain;
+  margin: 4px 0;
+  animation: wow-pop 0.5s steps(6) both;
+}
+[data-theme='wow'] #wow-levelup.gift strong { font-size: clamp(2.2rem, 10vw, 3.8rem); color: var(--q); }
