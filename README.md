@@ -91,6 +91,9 @@ uvicorn server:app --reload
 
 Open <http://localhost:8000>.
 
+Without Python: `npm run wow` serves the same app from Node, built as on Netlify
+(no link previews). `npm run dev` starts the unfinished SvelteKit version.
+
 ## Tests
 
 Production still runs FastAPI. The SvelteKit suites below cover the migration in

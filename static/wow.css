@@ -915,7 +915,7 @@
   cursor: pointer;
 }
 [data-theme='wow'] #wow-levelup.gift .pic.wow-icon { width: 192px; height: 192px; margin: 12px auto; }
-[data-theme='wow'] :is(#wow-stable, #wow-shop) {
+[data-theme='wow'] :is(#wow-stable, #wow-shop, #wow-bag) {
   width: min(720px, calc(100vw - 24px));
   max-height: calc(100dvh - 24px);
   margin: auto;
@@ -926,32 +926,32 @@
   color: hsl(44 40% 86%);
   box-shadow: 0 0 0 3px #000, 0 24px 60px rgb(0 0 0 / 0.7);
 }
-[data-theme='wow'] :is(#wow-stable, #wow-shop)[open] { display: flex; flex-direction: column; }
-[data-theme='wow'] :is(#wow-stable, #wow-shop)::backdrop { background: rgb(0 0 0 / 0.72); }
-[data-theme='wow'] :is(#wow-stable, #wow-shop) header {
+[data-theme='wow'] :is(#wow-stable, #wow-shop, #wow-bag)[open] { display: flex; flex-direction: column; }
+[data-theme='wow'] :is(#wow-stable, #wow-shop, #wow-bag)::backdrop { background: rgb(0 0 0 / 0.72); }
+[data-theme='wow'] :is(#wow-stable, #wow-shop, #wow-bag) header {
   display: flex;
   align-items: baseline;
   gap: 12px;
   padding: 14px 18px;
   border-bottom: 3px solid var(--bronze);
 }
-[data-theme='wow'] :is(#wow-stable, #wow-shop) h2 { font: 700 1.4rem var(--font-head); color: var(--fg); }
-[data-theme='wow'] :is(#wow-stable, #wow-shop) .count { font-size: 0.85rem; color: hsl(40 20% 72%); }
-[data-theme='wow'] :is(#wow-stable, #wow-shop) button { font: inherit; cursor: pointer; }
-[data-theme='wow'] :is(#wow-stable, #wow-shop) .shut,
-[data-theme='wow'] :is(#wow-stable, #wow-shop) .ride {
+[data-theme='wow'] :is(#wow-stable, #wow-shop, #wow-bag) h2 { font: 700 1.4rem var(--font-head); color: var(--fg); }
+[data-theme='wow'] :is(#wow-stable, #wow-shop, #wow-bag) .count { font-size: 0.85rem; color: hsl(40 20% 72%); }
+[data-theme='wow'] :is(#wow-stable, #wow-shop, #wow-bag) button { font: inherit; cursor: pointer; }
+[data-theme='wow'] :is(#wow-stable, #wow-shop, #wow-bag) .shut,
+[data-theme='wow'] :is(#wow-stable, #wow-shop, #wow-bag) .ride {
   padding: 7px 14px;
   border: 2px solid var(--bronze);
   background: var(--stone-hi);
   color: var(--fg);
   font-size: 0.85rem;
 }
-[data-theme='wow'] :is(#wow-stable, #wow-shop) .shut { margin-left: auto; }
-[data-theme='wow'] :is(#wow-stable, #wow-shop) .shut:hover,
-[data-theme='wow'] :is(#wow-stable, #wow-shop) .ride:hover:enabled { border-color: var(--bronze-hi); }
-[data-theme='wow'] :is(#wow-stable, #wow-shop) .ride { margin-top: 12px; }
-[data-theme='wow'] :is(#wow-stable, #wow-shop) .ride:disabled { color: hsl(40 14% 66%); cursor: default; }
-[data-theme='wow'] :is(#wow-stable, #wow-shop) button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+[data-theme='wow'] :is(#wow-stable, #wow-shop, #wow-bag) .shut { margin-left: auto; }
+[data-theme='wow'] :is(#wow-stable, #wow-shop, #wow-bag) .shut:hover,
+[data-theme='wow'] :is(#wow-stable, #wow-shop, #wow-bag) .ride:hover:enabled { border-color: var(--bronze-hi); }
+[data-theme='wow'] :is(#wow-stable, #wow-shop, #wow-bag) .ride { margin-top: 12px; }
+[data-theme='wow'] :is(#wow-stable, #wow-shop, #wow-bag) .ride:disabled { color: hsl(40 14% 66%); cursor: default; }
+[data-theme='wow'] :is(#wow-stable, #wow-shop, #wow-bag) button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 [data-theme='wow'] #wow-stable .show {
   display: grid;
   grid-template-columns: 200px 1fr;
@@ -972,8 +972,21 @@
 }
 [data-theme='wow'] #wow-stable .info small { font-size: 0.8rem; color: hsl(40 20% 72%); }
 [data-theme='wow'] #wow-stable .info p { margin-top: 8px; line-height: 1.4; }
-[data-theme='wow'] :is(#wow-stable, #wow-shop) .body { overflow-y: auto; min-height: 0; padding: 16px 18px 20px; border-top: 3px solid var(--bronze); }
-[data-theme='wow'] #wow-stable h3 { margin: 18px 0 8px; font: 700 0.95rem var(--font-head); color: var(--fg); }
+[data-theme='wow'] :is(#wow-stable, #wow-shop, #wow-bag) .body { overflow-y: auto; min-height: 0; padding: 16px 18px 20px; border-top: 3px solid var(--bronze); }
+[data-theme='wow'] #wow-stable .tabs { display: flex; flex-shrink: 0; border-bottom: 3px solid var(--bronze); }
+[data-theme='wow'] #wow-stable .tab {
+  flex: 1;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  background: hsl(226 26% 7%);
+  color: hsl(40 20% 72%);
+  font: 700 0.95rem var(--font-head);
+}
+[data-theme='wow'] #wow-stable .tab + .tab { border-left: 3px solid var(--bronze); }
+[data-theme='wow'] #wow-stable .tab:hover { color: var(--fg); }
+[data-theme='wow'] #wow-stable .tab[aria-selected='true'] { background: var(--stone-hi); color: var(--fg); box-shadow: inset 0 -3px var(--fg); }
+[data-theme='wow'] #wow-stable .tab:focus-visible { outline-offset: -5px; }
 [data-theme='wow'] #wow-stable .shelf { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 [data-theme='wow'] #wow-stable .mounts .stall { aspect-ratio: 4 / 3; }
 [data-theme='wow'] #wow-stable .shelf.small { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); }
@@ -1004,7 +1017,7 @@
   [data-theme='wow'] #wow-stable .shelf { gap: 6px; }
   [data-theme='wow'] #wow-stable .stall { padding: 3px; }
   [data-theme='wow'] #wow-stable .mounts .stall { aspect-ratio: 1; }
-  [data-theme='wow'] :is(#wow-stable, #wow-shop) .count { white-space: nowrap; }
+  [data-theme='wow'] :is(#wow-stable, #wow-shop, #wow-bag) .count { white-space: nowrap; }
 }
 
 /* Infokortet för varje mount */
@@ -1032,9 +1045,9 @@
 [data-theme='wow'] #wow-levelup .wish { max-width: 46ch; margin: 12px auto 0; line-height: 1.45; text-align: center; color: hsl(44 40% 86%); }
 @media (max-width: 600px), (max-height: 760px) {
   /* Kortet tar plats: låt hela stallet rulla i stället för bara hyllan. */
-  [data-theme='wow'] :is(#wow-stable, #wow-shop)[open] { display: block; overflow-y: auto; }
-  [data-theme='wow'] :is(#wow-stable, #wow-shop) header { position: sticky; top: 0; z-index: 1; background: var(--stone); }
-  [data-theme='wow'] :is(#wow-stable, #wow-shop) .body { overflow: visible; }
+  [data-theme='wow'] :is(#wow-stable, #wow-shop, #wow-bag)[open] { display: block; overflow-y: auto; }
+  [data-theme='wow'] :is(#wow-stable, #wow-shop, #wow-bag) header { position: sticky; top: 0; z-index: 1; background: var(--stone); }
+  [data-theme='wow'] :is(#wow-stable, #wow-shop, #wow-bag) .body { overflow: visible; }
 }
 @media (max-width: 600px) {
   [data-theme='wow'] #wow-stable .sheet { grid-template-columns: 1fr; }
@@ -1044,36 +1057,41 @@
 [data-theme='wow'] .wow-coins { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 [data-theme='wow'] .wow-coins b { font-weight: 700; }
 [data-theme='wow'] .wow-coins i {
-  width: 12px;
-  height: 12px;
+  width: 16px;
+  height: 16px;
   margin-right: 5px;
-  background: linear-gradient(#fff, #fff) 3px 3px / 3px 3px no-repeat, var(--coin);
-  clip-path: polygon(25% 0, 75% 0, 75% 12%, 88% 12%, 88% 25%, 100% 25%, 100% 75%, 88% 75%, 88% 88%, 75% 88%, 75% 100%, 25% 100%, 25% 88%, 12% 88%, 12% 75%, 0 75%, 0 25%, 12% 25%, 12% 12%, 25% 12%);
+  background: center / contain no-repeat;
 }
 [data-theme='wow'] .wow-coins i:last-child { margin-right: 0; }
-[data-theme='wow'] .wow-coins .g { --coin: hsl(45 100% 50%); }
-[data-theme='wow'] .wow-coins .s { --coin: hsl(215 14% 70%); }
-[data-theme='wow'] .wow-coins .k { --coin: hsl(22 62% 50%); }
+[data-theme='wow'] .wow-coins .g { background-image: url('/assets/wow/art/coin-g.png'); }
+[data-theme='wow'] .wow-coins .s { background-image: url('/assets/wow/art/coin-s.png'); }
+[data-theme='wow'] .wow-coins .k { background-image: url('/assets/wow/art/coin-k.png'); }
 [data-theme='wow'] #wow-purse {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   flex-shrink: 0;
-  width: 100%;
-  min-height: 40px;
-  padding: 8px 16px;
-  border: 0;
+  min-height: 44px;
+  padding: 0 10px 0 16px;
   border-bottom: 2px solid var(--bronze);
   background: hsl(226 26% 7%);
   color: hsl(44 40% 90%);
-  font: inherit;
   font-size: 0.85rem;
+}
+[data-theme='wow'] #wow-purse .sum { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 0 10px; min-width: 0; }
+[data-theme='wow'] #wow-purse button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
   cursor: pointer;
 }
-[data-theme='wow'] #wow-purse:hover { background: var(--stone-hi); }
-[data-theme='wow'] #wow-purse:focus-visible { outline: 2px solid var(--fg); outline-offset: -4px; }
-[data-theme='wow'] #wow-purse .to-shop { color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
+[data-theme='wow'] #wow-purse button .wow-icon { width: 28px; height: 28px; }
+[data-theme='wow'] #wow-purse button:hover { background: var(--stone-hi); }
+[data-theme='wow'] #wow-purse button:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
 [data-theme='wow'] #wow-purse .gain { color: hsl(113 80% 60%); font-weight: 700; white-space: nowrap; }
 [data-theme='wow'] .wow-gold {
   display: inline-flex;
@@ -1112,4 +1130,63 @@
   [data-theme='wow'] #app:not(.chat-active) #chat-area { flex: 1 1 0; min-height: 0; overflow: hidden; }
   [data-theme='wow'] #app.chat-active.contacts-collapsed #wow-corner,
   [data-theme='wow'] #app.chat-active.contacts-collapsed #wow-purse { display: none; }
+}
+
+/* ── Ryggsäcken ──────────────────────────────────────────── */
+[data-theme='wow'] #wow-bag { width: min(560px, calc(100vw - 24px)); }
+[data-theme='wow'] #wow-bag .show { padding: 16px 18px; }
+[data-theme='wow'] #wow-bag .show .wow-item { width: 100%; max-width: none; margin: 0; }
+[data-theme='wow'] #wow-bag .show .ride { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; }
+[data-theme='wow'] #wow-bag .note { margin-top: 12px; font-size: 0.85rem; color: hsl(40 20% 72%); }
+[data-theme='wow'] #wow-bag .slots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+[data-theme='wow'] #wow-bag .slot {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 2px solid hsl(226 14% 24%);
+  background: hsl(226 26% 7%);
+}
+[data-theme='wow'] #wow-bag button.slot { border-color: color-mix(in srgb, var(--q) 60%, #000); }
+[data-theme='wow'] #wow-bag button.slot:hover { background: hsl(226 20% 14%); }
+[data-theme='wow'] #wow-bag button.slot[aria-pressed='true'] { border-color: var(--q); box-shadow: 0 0 0 2px var(--q); }
+[data-theme='wow'] #wow-bag .slot .wow-icon { width: 70%; height: 70%; }
+[data-theme='wow'] #wow-bag .foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+  padding: 10px 18px;
+  border-top: 3px solid var(--bronze);
+  font-size: 0.85rem;
+}
+[data-theme='wow'] #wow-bag .foot .wow-coins { flex: 1; }
+[data-theme='wow'] #wow-bag .link {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 600px) {
+  [data-theme='wow'] #wow-bag .slots { grid-template-columns: repeat(4, 1fr); }
+}
+
+/* ── Målade avatarer och prylar ──────────────────────────── */
+[data-theme='wow'] #wow-picker p { min-height: 4em; }
+[data-theme='wow'] #wow-picker p b { display: block; color: var(--fg); }
+[data-theme='wow'] #wow-bag .show .own { width: 96px; height: 96px; }
+[data-theme='wow'] #wow-bag .slot .wow-icon[src*='/art/'] { width: 86%; height: 86%; }
+/* Bilderna är nedskalade målningar, inte pixelikoner: mjuk skalning och ljusare
+   platta, så att de mörka figurerna syns. */
+[data-theme='wow'] .wow-icon[src*='/art/'] { image-rendering: auto; }
+[data-theme='wow'] .wow-portrait .wow-icon[src*='/art/'] { width: 44px; height: 44px; }
+[data-theme='wow'] #wow-picker .cell .wow-icon[src*='/art/'] { width: 90%; height: 90%; }
+[data-theme='wow'] :is(.wow-portrait, #wow-picker .face, #wow-picker .cell:not([aria-pressed='true'], :hover)):has([src*='/art/']) { background: hsl(226 24% 20%); }
+@media (max-width: 600px) {
+  [data-theme='wow'] #wow-bag header { flex-wrap: wrap; gap: 4px 12px; }
+  [data-theme='wow'] #wow-bag .count { order: 1; width: 100%; }
 }

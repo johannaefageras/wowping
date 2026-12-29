@@ -53,6 +53,8 @@ ICONS = {
     "cat": "Pet Animals/cute-cat-pet",
     "dragon": "Pet Animals/dinosaur-toy-pteranodon",
     # Loot, achievements and quests
+    "backpack": "Shopping & Shipping/backpack-school-bag",
+    "shop": "Shopping & Shipping/shop",
     "sword": f"{HOBBY}/magic-sword-weapon",
     "hammer": f"{UI}/hammer-2",
     "boots": f"{HOBBY}/winged-magic-boots",

@@ -16,7 +16,7 @@
 
   // Det här följer kontot (tabellen wow_saves). Resten gäller bara webbläsaren.
   const SAVED = [
-    "purse", "paid", "pets", "companion", "wild", "wild-next", "wild-rare", "grip",
+    "purse", "paid", "bag", "pets", "companion", "wild", "wild-next", "wild-rare", "grip",
     "quests", "achievements", "class-changes", "levels", "seen-dings", "seen-gifts",
   ];
 
@@ -66,36 +66,48 @@
     const img = new Image();
     img.alt = "";
     img.className = "wow-icon" + (cls ? " " + cls : "");
-    img.src = `/assets/wow/icons/${name}.svg`;
+    // Målade bilder: avatarer, prylar och mynt. Resten är pixelikoner.
+    img.src = /^(av|it|coin)-/.test(name) ? `/assets/wow/art/${name}.png` : `/assets/wow/icons/${name}.svg`;
     return img;
   }
 
+  // id: [namn, vad de säger i väljaren]. Bilderna byggs med scripts/build_wow_art.py.
   const AVATARS = {
-    king: "Kungen",
-    queen: "Drottningen",
-    orc: "Orchen",
-    elf: "Skogsalven",
-    bull: "Tjuren",
-    bear: "Björnen",
-    gorilla: "Gorillan",
-    cat: "Katten",
-    dog: "Hunden",
-    frog: "Grodan",
-    rabbit: "Kaninen",
-    alien: "Utomjordingen",
-    robot: "Roboten",
-    nerd: "Nörden",
-    skull: "Dödskallen",
-    zombie: "Zombien",
+    driftmagikern: ["Driftmagikern", "Har jour. Har alltid haft jour."],
+    aggro: ["Syster Aggro", "Det där är inte brutet. Gå tillbaka in."],
+    sirplat: ["Sir Plåt", "Modig. Utanpå."],
+    paladoggen: ["Paladoggen", "Svor en ed. Fick ett kex."],
+    barbro: ["Barbro Barbaren", "Läste manualen. Slogs med den."],
+    skuggposten: ["Skuggposten", "Din hemlighet är på väg. Underskrift krävs."],
+    drottningen: ["Drottningen av Prod", "Deployar på fredagar. Ingen säger emot."],
+    nekromissen: ["Nekromissen", "Har nio liv. De flesta är lånade."],
+    gnist: ["Gnist", "Det ska låta så."],
+    hamnfogden: ["Hamnfogden", "Din räkmacka är beslagtagen."],
+    cachetomten: ["Cachetomten", "Har du varit snäll? Töm cachen ändå."],
+    kvack: ["Greve Kvack", "Har invändningar. Framför dem långsamt."],
+    pip: ["Pip", "Mår bra. Fråga inte om lampan."],
+    rotvaktaren: ["Rotvaktaren", "Har root. Och grenar."],
+    mycelia: ["Mycelia", "Är ett nätverk. Bokstavligen."],
+    gastkonto: ["Gästkonto", "Saknar behörighet att presentera sig."],
+  };
+  // De första avatarerna är utbytta. Den som valt en sådan får närmaste släkting.
+  const OLD_FACES = {
+    king: "sirplat", queen: "drottningen", orc: "aggro", elf: "rotvaktaren", bull: "barbro", bear: "paladoggen",
+    gorilla: "barbro", cat: "nekromissen", dog: "paladoggen", frog: "kvack", rabbit: "mycelia", alien: "gnist",
+    robot: "pip", nerd: "driftmagikern", skull: "skuggposten", zombie: "gastkonto",
   };
 
-  const known = (map, key) => (typeof key === "string" && Object.hasOwn(map, key) ? key : null);
+  function known(map, key) {
+    if (typeof key !== "string") return null;
+    if (map === AVATARS && Object.hasOwn(OLD_FACES, key)) key = OLD_FACES[key];
+    return Object.hasOwn(map, key) ? key : null;
+  }
 
   // Klass och avatar följer med i samma presence-kanal som online-prickarna.
   // Det senast sedda sparas lokalt så att ramen är rätt även när vännen är
   // offline. field: "klass" eller "avatar".
   function lookOf(userId, field, own, cache, valid) {
-    if (currentUser && userId === currentUser.id) return store.get(own, null);
+    if (currentUser && userId === currentUser.id) return known(valid, store.get(own, null));
     const seen = store.get(cache, {});
     try {
       const metas = presenceChannel ? presenceChannel.presenceState()[userId] : null;
@@ -380,7 +392,30 @@
     [/dagny|hund/i, "dog"],
     [/present|paket|tårta/i, "gift"],
   ];
-  const lootIcon = (name) => (LOOT_ICONS.find(([re]) => re.test(name)) || [null, "chest"])[1];
+  // Prylarna med egna bilder: [namn, sällsynthet, rader på kortet]
+  const ITEMS = {
+    "helt-vanlig-sten": ["Helt vanlig sten", "vanlig", 'Sten | +0 allt | "Har gjort ingenting i två miljarder år. Proffs."'],
+    reservsladden: ["Reservsladden", "vanlig", 'Kabel, VGA | +1 beredskap | "Passar ingenting. Får aldrig kastas."'],
+    vanstervanten: ["Vänstervanten", "vanlig", 'Händer (en) | +3 värme, bara vänster | "Söker sin andra hälft. Bokstavligen."'],
+    mantermosen: ["Manatermosen", "ovanlig", 'Dryck | Återställer 39 mana | "Kaffe från i måndags. Räknas som magi."'],
+    lakebrygden: ["Läkebrygden", "ovanlig", 'Dryck | Läker 200, om du får upp locket | "Barnsäkert. Vuxensäkert också."'],
+    durkskolden: ["Durkskölden", "ovanlig", 'Sköld, sju hål | Blockerar pasta | "Skyddar mot allt utom väder."'],
+    grensaxen: ["Grensaxen", "ovanlig", 'Tvåhandssax | +12 mot branches | "Klippte main en gång. Vi pratar inte om det."'],
+    bugghaven: ["Bugghåven", "sällsynt", 'Tvåhandshåv | Fångar en bugg, släpper ut två | "Det är ingen bugg. Det är en nyckelpiga."'],
+    patchnalen: ["Patchnålen", "sällsynt", 'Enhandsnål | Lagar ett hål, gör tre nya | "Tillfällig lösning sedan 2014."'],
+    fildelaren: ["Fildelaren", "sällsynt", 'Enhandsyxa | Delar en fil. I två delar. | "Helt laglig. Tekniskt sett."'],
+    zipptvingen: ["Zipptvingen", "sällsynt", 'Verktyg | −60 % storlek, +60 % ångest | "Ingen vet hur man packar upp."'],
+    localhostdyrken: ["Localhostdyrken", "episk", 'Nyckel | Öppnar alla dörrar på din egen dator | "Den funkar hos mig."'],
+    "sjalvupptagen-kompass": ["Självupptagen kompass", "episk", 'Tillbehör | Pekar alltid på sig själv | "Norr? Vi pratade ju om mig."'],
+    fickportalen: ["Fickportalen", "episk", 'Väska, en plats, oändligt djup | Tuggummi från 2003 ingår | "Allt finns kvar där nere. Någonstans."'],
+    osynlighetsvasten: ["Osynlighetsvästen", "legendarisk", 'Bröst | +100 osynlighet | "Ingen frågar vad du gör här. Ingen har någonsin frågat."'],
+    konfliktlosaren: ["Konfliktlösaren", "legendarisk", 'Tvåhandshammare | +39 mot merge-konflikter | "Behåll båda. Krossa resten."'],
+  };
+  const itemByName = (name) => {
+    const n = name.trim().toLowerCase();
+    return Object.keys(ITEMS).find((id) => ITEMS[id][0].toLowerCase() === n);
+  };
+  const lootIcon = (name) => (itemByName(name) ? "it-" + itemByName(name) : null) || (LOOT_ICONS.find(([re]) => re.test(name)) || [null, "chest"])[1];
 
   function lootCard(name, rarity, details) {
     const card = node("div", "wow-only wow-item q-" + RARITY[rarity]);
@@ -388,8 +423,10 @@
     const title = node("div");
     title.append(node("strong", "", name), node("span", "wow-item-q", cap(rarity)));
     const mount = mountByName(name);
+    const item = itemByName(name);
     const pic = mount ? mountPicture(mount) : icon(lootIcon(name));
-    if (mount) pic.className = "wow-icon own";
+    if (mount || item) pic.className = "wow-icon own";
+    if (item && !details) details = ITEMS[item][2];
     head.append(pic, title);
     card.append(head);
     (details || "")
@@ -431,6 +468,7 @@
         if (loot[3] === "legendarisk") achieve("legendary");
         const mount = mountByName(loot[2]);
         if (mount) receiveGift(ping, mount);
+        else putInBag(ping, loot[1], loot[2], loot[3], loot[4]);
       }
       return;
     }
@@ -441,7 +479,7 @@
       const card = node("div", "wow-only wow-gold");
       const words = node("div");
       words.append(node("span", "", `${gold[1]} ger ${gold[2]}`), coins(sum));
-      card.append(icon("gold"), words);
+      card.append(icon("coin-g"), words);
       el.append(card);
       if (!mine) receiveGold(ping, sum, gold[1]);
       return;
@@ -624,6 +662,7 @@
       if (!same(local[k], base[k])) out[k] = local[k];
     });
     out.pets = union(cloud.pets, local.pets, refKey);
+    out.bag = union(cloud.bag, local.bag, (i) => i.id);
     ["achievements", "seen-dings", "seen-gifts"].forEach((k) => (out[k] = union(cloud[k], local[k])));
 
     // Guld: lägg på skillnaden, men räkna inte samma belöning från två enheter.
@@ -814,7 +853,7 @@
     if (picker) return closePicker(true);
     const mine = $("#user-info .wow-portrait");
     if (!mine) return;
-    const current = store.get("avatar", null);
+    const current = avatarOf(currentUser.id);
     const klass = classOf(currentUser.id);
     picker = node("div", "wow-only");
     picker.id = "wow-picker";
@@ -836,7 +875,7 @@
     const grid = node("div", "grid");
     grid.setAttribute("role", "group");
     grid.setAttribute("aria-label", "Avatarer");
-    Object.entries(AVATARS).forEach(([id, name]) => {
+    Object.entries(AVATARS).forEach(([id, [name, line]]) => {
       const b = node("button", "cell");
       b.type = "button";
       b.title = name;
@@ -844,6 +883,9 @@
       b.setAttribute("aria-pressed", String(id === current));
       b.append(icon("av-" + id));
       b.addEventListener("click", () => wear(id));
+      const present = () => say.replaceChildren(node("b", "", name), line);
+      b.addEventListener("pointerenter", present);
+      b.addEventListener("focus", present);
       grid.append(b);
     });
 
@@ -1009,6 +1051,7 @@
     collector: ["Djursamlare", "Fånga fem olika varelser", "egg"],
     rich: ["Guldfeber", "Ha 500 guld samtidigt", "gold"],
     generous: ["Rund under fötterna", "Ge bort guld", "gift"],
+    hoarder: ["Samlarproblem", "Hitta alla 16 prylar", "backpack"],
     sink: ["Allt för ingenting", "Köp ingenting för tusen guld", "crate"],
     poke: ["Sluta peta", "Peta på ditt eget porträtt tills det tröttnar", "gloves"],
   };
@@ -1112,17 +1155,29 @@
     return rest.trim() ? 0 : sum;
   }
 
-  const purseBtn = node("button", "wow-only");
-  purseBtn.id = "wow-purse";
-  purseBtn.type = "button";
-  purseBtn.title = "Öppna handlaren";
-  purseBtn.addEventListener("click", openShop);
-  $("#user-info").after(purseBtn);
+  const purseRow = node("div", "wow-only");
+  purseRow.id = "wow-purse";
+  const purseSum = node("span", "sum");
+  const shortcut = (cls, pic, name, open) => {
+    const b = node("button", cls);
+    b.type = "button";
+    b.title = name;
+    b.setAttribute("aria-label", name);
+    b.append(icon(pic));
+    b.addEventListener("click", open);
+    return b;
+  };
+  purseRow.append(
+    purseSum,
+    shortcut("to-bag", "backpack", "Öppna ryggsäcken (B)", () => openBag()),
+    shortcut("to-shop", "shop", "Öppna handlaren", () => openShop())
+  );
+  $("#user-info").after(purseRow);
   let gainTimer = null;
   function drawPurse(gain) {
     if (!isOn() || !loaded) return;
-    purseBtn.replaceChildren(coins(purse()));
-    purseBtn.append(node("span", gain ? "gain" : "to-shop", gain ? "+" + money(gain) : "Handlaren"));
+    purseSum.replaceChildren(coins(purse()));
+    if (gain) purseSum.append(node("span", "gain", "+" + money(gain)));
     clearTimeout(gainTimer);
     if (gain) gainTimer = setTimeout(drawPurse, 2600);
   }
@@ -1155,7 +1210,7 @@
   function receiveGold(ping, amount, from) {
     whenLoaded(() => {
       if (!earnOnce("gold:" + ping.id, amount)) return;
-      achQueue.push([`${from} ger dig`, money(amount), "Rakt ner i påsen.", "gold", "coins"]);
+      achQueue.push([`${from} ger dig`, money(amount), "Rakt ner i påsen.", "coin-g", "coins"]);
       nextAchievement();
     });
   }
@@ -1181,6 +1236,16 @@
         store.set("grip", true);
         drawWild();
         return "Handskarna sitter. Slå 20 mindre på nästa fångst.";
+      },
+    },
+    {
+      icon: "backpack",
+      name: "Mystisk påse",
+      price: 15 * G,
+      text: "En slumpad pryl. Handlaren vet inte heller vad det är.",
+      do() {
+        const [name, rarity] = findItem("bag:" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
+        return `Du fick ${name} (${rarity}). Den ligger i ryggsäcken.`;
       },
     },
     {
@@ -1243,6 +1308,126 @@
     s.showModal();
   }
 
+  // ── Ryggsäcken: allt man fått med /loot som inte är ett mount ──
+  // Sålda saker ligger kvar i sparfilen men märks "sell:<id>" i paid. Då kan en
+  // annan enhet varken sälja dem igen eller få tillbaka dem.
+  const SLOTS = 16;
+  const SELL = { vanlig: 5 * S, ovanlig: 10 * S, sällsynt: 25 * S, episk: 50 * S, legendarisk: 1 * G };
+  const STARTERS = [
+    { id: "start:stone", name: "Hemsten", rarity: "vanlig", details: 'Använd: skriv /hearth | "Tar dig hem. Tar 10 sekunder. Känns som 40."', pic: "gem", keep: true },
+    { id: "start:sock", name: "En ensam strumpa", rarity: "vanlig", details: 'Fötter | "Dammsugaren har den andra."' },
+  ];
+  const isSold = (item) => Object.hasOwn(store.get("paid", {}), "sell:" + item.id);
+  const inBag = () => store.get("bag", []).slice().reverse().concat(STARTERS).filter((i) => !isSold(i));
+  function putInBag(ping, who, name, rarity, details) {
+    whenLoaded(() => {
+      const item = { id: ping.id, name: name.slice(0, 80), rarity, at: ping.created_at };
+      if (details) item.details = details.slice(0, 400);
+      stash(item);
+    });
+  }
+  function stash(item) {
+    const bag = store.get("bag", []);
+    if (bag.some((i) => i.id === item.id)) return;
+    store.set("bag", bag.concat(item).sort((a, b) => (a.at < b.at ? -1 : 1)).slice(-300));
+    if (foundItems().length === Object.keys(ITEMS).length) achieve("hoarder");
+    if (panel && panel.id === "wow-bag") openBag();
+  }
+  // Sålda prylar räknas också som hittade.
+  const foundItems = () => [...new Set(store.get("bag", []).map((i) => itemByName(i.name)).filter(Boolean))];
+  // En slumpad pryl, helst en man inte har hittat. Samma odds som för varelserna.
+  function findItem(id) {
+    const found = foundItems();
+    const all = Object.keys(ITEMS);
+    const left = all.filter((i) => !found.includes(i));
+    const pool = left.length ? left : all;
+    const odds = ODDS.filter(([r]) => pool.some((i) => ITEMS[i][1] === r));
+    let n = Math.random() * odds.reduce((sum, [, w]) => sum + w, 0);
+    const [rarity] = odds.find(([, w]) => (n -= w) < 0) || odds[0];
+    const [name, , details] = ITEMS[pick(pool.filter((i) => ITEMS[i][1] === rarity))];
+    stash({ id, name, rarity, details, at: new Date().toISOString() });
+    return [name, rarity];
+  }
+  function openBag(selected) {
+    const { s, head } = openPanel("wow-bag", "Ryggsäcken");
+    const items = inBag();
+    $("h2", head).after(
+      node("span", "count", `${items.length === 1 ? "1 sak" : items.length + " saker"} · ${foundItems().length}/${Object.keys(ITEMS).length} prylar`)
+    );
+
+    const show = node("section", "show");
+    const grid = node("div", "slots");
+    grid.setAttribute("role", "group");
+    grid.setAttribute("aria-label", "Saker i ryggsäcken");
+    const cells = new Map();
+    function look(item) {
+      cells.forEach((cell, id) => cell.setAttribute("aria-pressed", String(id === item.id)));
+      const card = lootCard(item.name, item.rarity, item.details);
+      if (item.pic) $(".wow-icon", card).replaceWith(icon(item.pic));
+      show.replaceChildren(card);
+      if (item.keep) return show.append(node("p", "note", "Går inte att sälja. Den hittar hem ändå."));
+      const price = SELL[item.rarity];
+      const sell = node("button", "ride");
+      sell.type = "button";
+      const label = (text) => sell.replaceChildren(node("span", "", text), coins(price));
+      label("Sälj för");
+      // Fina saker kräver ett klick till, så att ingen säljer en present av misstag.
+      let sure = !["episk", "legendarisk"].includes(item.rarity);
+      sell.addEventListener("click", () => {
+        if (!sure) {
+          sure = true;
+          return label("Säker? Sälj för");
+        }
+        if (earnOnce("sell:" + item.id, price)) SOUND.coins();
+        openBag();
+      });
+      show.append(sell);
+    }
+    items.forEach((item) => {
+      const b = node("button", "slot q-" + RARITY[item.rarity]);
+      b.type = "button";
+      b.title = item.name;
+      b.setAttribute("aria-label", `${item.name}, ${item.rarity}`);
+      b.append(icon(item.pic || lootIcon(item.name)));
+      b.addEventListener("click", () => {
+        look(item);
+        s.scrollTop = 0;
+      });
+      cells.set(item.id, b);
+      grid.append(b);
+    });
+    // Alltid hela rader, med minst en tom ruta kvar.
+    const size = Math.max(SLOTS, Math.ceil((items.length + 1) / 8) * 8);
+    for (let i = items.length; i < size; i++) grid.append(node("span", "slot"));
+
+    const foot = node("div", "foot");
+    foot.append(coins(purse()));
+    [
+      [`Stallet (${ownedMounts().length}/${Object.keys(MOUNTS).length})`, openStable],
+      ["Handlaren", openShop],
+    ].forEach(([text, open]) => {
+      const b = node("button", "link", text);
+      b.type = "button";
+      b.addEventListener("click", () => open());
+      foot.append(b);
+    });
+    const body = node("div", "body");
+    body.append(grid);
+    s.append(show, body, foot);
+    look(items.find((i) => i.id === selected) || items[0]);
+    s.showModal();
+    cells.get(items[0].id).focus({ focusVisible: false });
+    s.scrollTop = 0;
+  }
+  // B öppnar och stänger ryggsäcken, precis som i WoW. Inte medan man skriver.
+  document.addEventListener("keydown", (e) => {
+    if (e.key.toLowerCase() !== "b" || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if (!isOn() || !loaded || !currentUser || panel || $(".wow-overlay")) return;
+    if (e.target.closest && e.target.closest("input, textarea, select, dialog, [role=dialog], [contenteditable]")) return;
+    e.preventDefault();
+    openBag();
+  });
+
   // ── Kommandon (finns bara när temat är på) ─────────────────
   const me = () => cap(currentUser.username);
   const them = () => (selectedContact ? cap(selectedContact.username) : "någon");
@@ -1274,16 +1459,21 @@
     },
     {
       name: "loot",
-      arg: "sällsynthet namn | rad | rad",
-      summary: "ge bort ett föremål (vanlig, ovanlig, sällsynt, episk, legendarisk)",
+      arg: "föremål",
+      summary: "ge bort en pryl eller ett mount, eller hitta på: /loot episk Namn | rad | rad",
       run(ctx, args) {
-        const m = args.match(/^(vanlig|ovanlig|sällsynt|episk|legendarisk)\s+([^|\]]+?)\s*(?:\|\s*([\s\S]+))?$/i);
-        if (!m) {
-          ctx.systemLine('så här: /loot episk Tygväska | Unik | "Luktar murloc."');
+        const m = args.match(/^(?:(vanlig|ovanlig|sällsynt|episk|legendarisk)\s+)?([^|\]]+?)\s*(?:\|\s*([\s\S]+))?$/i);
+        // Kända prylar och mounts behöver bara ett namn.
+        const item = m && ITEMS[itemByName(m[2])];
+        const mount = m && MOUNTS[mountByName(m[2])];
+        const rarity = m && (m[1] || (item && item[1]) || (mount && mount.rarity));
+        if (!rarity) {
+          ctx.systemLine('så här: /loot episk Tygväska | Unik | "Luktar murloc." Eller bara: /loot Durkskölden');
           return;
         }
-        const details = m[3] ? " | " + m[3].trim() : "";
-        sendLine(`* ${them()} får loot: [${m[2]}] (${m[1].toLowerCase()})${details} *`);
+        const name = item ? item[0] : mount ? mount.name : m[2];
+        const lines = m[3] ? m[3].trim() : item ? item[2] : "";
+        sendLine(`* ${them()} får loot: [${name}] (${rarity.toLowerCase()})${lines ? " | " + lines : ""} *`);
       },
     },
     {
@@ -1338,6 +1528,7 @@
       },
     },
     { name: "shop", summary: "öppna handlaren", run: openShop },
+    { name: "bag", summary: "öppna ryggsäcken med allt du fått", run: () => openBag() },
     {
       name: "played",
       summary: "visa total speltid med din vän",
@@ -1855,7 +2046,10 @@
     s.addEventListener("click", (e) => e.target === s && closePanel());
     // Händelsen kommer efteråt, så den får inte stänga en ny ruta.
     s.addEventListener("close", () => panel === s && closePanel());
-    s.addEventListener("keydown", (e) => e.stopPropagation());
+    s.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (id === "wow-bag" && e.key.toLowerCase() === "b" && !e.metaKey && !e.ctrlKey) closePanel();
+    });
     document.body.append(s);
     return { s, head };
   }
@@ -1866,8 +2060,6 @@
       const now = store.get("companion", null);
       return !!now && refKey(now) === refKey(ref);
     };
-
-    $("h2", head).after(node("span", "count", `${ownedMounts().length} av ${Object.keys(MOUNTS).length} mounts`));
 
     const show = node("section", "show");
     const cells = new Map();
@@ -1922,19 +2114,55 @@
       });
       return grid;
     }
-    const mountRefs = Object.keys(MOUNTS).map((own) => ({ own }));
-    const petRefs = Object.keys(CRITTERS).map((pet) => ({ pet }));
+    // Två flikar, så att det syns att mounts och smådjur är olika saker.
     const body = node("div", "body");
-    body.append(
-      shelf("Mounts", "mounts", mountRefs),
-      node("h3", "", `Smådjur (${petRefs.filter(has).length} av ${petRefs.length})`),
-      shelf("Smådjur", "small", petRefs)
-    );
-    s.append(show, body);
+    const tabs = node("div", "tabs");
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-label", "Vad finns i stallet");
+    const kinds = [
+      ["Mounts", "mounts", Object.keys(MOUNTS).map((own) => ({ own }))],
+      ["Smådjur", "small", Object.keys(CRITTERS).map((pet) => ({ pet }))],
+    ].map(([label, cls, refs]) => {
+      const tab = node("button", "tab", `${label} (${refs.filter(has).length}/${refs.length})`);
+      tab.type = "button";
+      tab.id = "wow-tab-" + cls;
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-controls", "wow-shelf-" + cls);
+      const grid = shelf(label, cls, refs);
+      const page = node("div");
+      page.id = "wow-shelf-" + cls;
+      page.setAttribute("role", "tabpanel");
+      page.setAttribute("aria-labelledby", tab.id);
+      page.append(grid);
+      tabs.append(tab);
+      body.append(page);
+      return { tab, page, refs };
+    });
+    // Visar sällskapet om det hör till fliken, annars det senast fångade.
+    function openTab(kind) {
+      kinds.forEach((k) => {
+        k.tab.setAttribute("aria-selected", String(k === kind));
+        k.tab.tabIndex = k === kind ? 0 : -1;
+        k.page.hidden = k !== kind;
+      });
+      const newest = store.get("pets", []).filter((p) => kind.refs.some((r) => refKey(r) === refKey(p))).pop();
+      const ref = kind.refs.find(riding) || newest || kind.refs[0];
+      look(ref);
+      body.scrollTop = 0;
+      return ref;
+    }
+    kinds.forEach((k, at) => {
+      k.tab.addEventListener("click", () => openTab(k));
+      k.tab.addEventListener("keydown", (e) => {
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+        const other = kinds[1 - at];
+        openTab(other);
+        other.tab.focus();
+      });
+    });
+    s.append(tabs, show, body);
 
-    const all = mountRefs.concat(petRefs);
-    const first = all.find(riding) || all.filter(has).pop() || all[0];
-    look(first);
+    const first = openTab(kinds.find((k) => k.refs.some(riding)) || kinds[0]);
     s.showModal();
     cells.get(refKey(first)).focus({ focusVisible: false });
     s.scrollTop = 0;
@@ -2023,7 +2251,10 @@
       // Belöning: nästa varelse kommer direkt och är minst sällsynt.
       store.set("wild-rare", true);
       store.set("wild-next", 0);
-      earnOnce(`quest:${q.day}:all`, PAY.allQuests);
+      if (earnOnce(`quest:${q.day}:all`, PAY.allQuests)) {
+        const [name, rarity] = findItem("quest:" + q.day);
+        achQueue.push(["Du hittade en pryl", name, `${cap(rarity)}. Ligger i ryggsäcken.`, lootIcon(name)]);
+      }
       achieve("quests");
     }
     store.set("quests", q);
