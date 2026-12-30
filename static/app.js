@@ -3007,6 +3007,13 @@ function startInviteCountdown(expiresAt) {
       return;
     }
     const total = Math.ceil(ms / 1000);
+    if (total >= 3600) {
+      const days = Math.round(total / 86400);
+      const hours = Math.floor(total / 3600);
+      inviteCountdown.textContent =
+        total < 86400 ? `Giltig i ${hours} tim` : `Giltig i ${days} ${days === 1 ? "dag" : "dagar"}`;
+      return;
+    }
     const m = String(Math.floor(total / 60)).padStart(2, "0");
     const s = String(total % 60).padStart(2, "0");
     inviteCountdown.textContent = `Giltig i ${m}:${s}`;
@@ -3361,7 +3368,7 @@ function initThemePicker() {
   const picker = document.getElementById("theme-picker");
   if (!picker) return;
   const swatches = picker.querySelectorAll(".swatch");
-  const saved = localStorage.getItem("ping-theme") || "green";
+  const saved = localStorage.getItem("ping-theme") || "wow";
   applyTheme(saved, swatches);
   swatches.forEach((s, index) => {
     s.addEventListener("click", () => {

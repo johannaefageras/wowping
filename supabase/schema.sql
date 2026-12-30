@@ -320,9 +320,10 @@ create policy "Users can create their own invites"
   to authenticated
   with check (creator_id = auth.uid());
 
--- create_invite: invalidate the caller's other open invites (keeps one active
--- link per user and kills any stale QR still on screen), then mint a fresh
--- 10-minute single-use invite. Returns the token id + its expiry.
+-- create_invite: return the caller's open invite if it has more than a day
+-- left (so a link that was already sent keeps working when the dialog is opened
+-- again), otherwise mint a new single-use invite that lasts 7 days. Returns the
+-- token id + its expiry.
 create or replace function public.create_invite()
 returns table (id uuid, expires_at timestamptz)
 language plpgsql
@@ -332,16 +333,20 @@ declare
   v_id uuid;
   v_exp timestamptz;
 begin
-  update public.invites
-    set expires_at = now()
-    where public.invites.creator_id = auth.uid()
-      and public.invites.used_at is null
-      and public.invites.expires_at > now();
+  select i.id, i.expires_at into v_id, v_exp
+    from public.invites i
+    where i.creator_id = auth.uid()
+      and i.used_at is null
+      and i.expires_at > now() + interval '1 day'
+    order by i.expires_at desc
+    limit 1;
 
-  v_exp := now() + interval '10 minutes';
-  insert into public.invites (creator_id, expires_at)
-    values (auth.uid(), v_exp)
-    returning invites.id into v_id;
+  if v_id is null then
+    v_exp := now() + interval '7 days';
+    insert into public.invites (creator_id, expires_at)
+      values (auth.uid(), v_exp)
+      returning invites.id into v_id;
+  end if;
 
   return query select v_id, v_exp;
 end;

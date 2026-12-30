@@ -63,12 +63,14 @@
   };
 
   // Pixelikonerna byggs med scripts/build_wow_icons.py. Klasserna heter som ovan.
+  const PAINTED = ["backpack", "shop", "scroll", "lantern"];
   function icon(name, cls) {
+    if (PAINTED.includes(name)) name = "ui-" + name;
     const img = new Image();
     img.alt = "";
     img.className = "wow-icon" + (cls ? " " + cls : "");
-    // Målade bilder: avatarer, prylar och mynt. Resten är pixelikoner.
-    img.src = /^(av|it|coin)-/.test(name) ? `/assets/wow/art/${name}.png` : `/assets/wow/icons/${name}.svg`;
+    // Målade bilder: avatarer, prylar, mynt och några knappar. Resten är pixelikoner.
+    img.src = /^(av|it|coin|ui)-/.test(name) ? `/assets/wow/art/${name}.png` : `/assets/wow/icons/${name}.svg`;
     return img;
   }
 
@@ -3234,6 +3236,13 @@
       whenLoaded(() => achieve("login"));
     }
   }
+
+  // Det första en inbjuden vän läser. app.js skriver texten först när länken är läst.
+  const inviteBanner = window.showAuthInviteBanner;
+  window.showAuthInviteBanner = () => {
+    inviteBanner();
+    if (isOn()) $("#auth-invite-banner").textContent = "Någon försöker summona dig. Logga in eller skapa en karaktär för att acceptera.";
+  };
 
   // /app?tema=wow slår på temat direkt, för att kunna skicka en länk.
   const url = new URL(location.href);

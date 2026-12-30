@@ -38,7 +38,7 @@ LEGACY_INDEX = "legacy/index.html"
 # recompute its hash or the script will be blocked. (privacy.html / terms.html
 # load their theme bootstrap from /assets/scripts/theme-init.js, which is
 # covered by script-src 'self' and needs no hash.)
-_INLINE_SCRIPT_HASHES = "'sha256-3JhmKwxKymAV1oveAZwwL+4vLpjxnFXtDbe6eB+elPY='"
+_INLINE_SCRIPT_HASHES = "'sha256-TGQiBfj4ueiHH8HT5Ewe9cUZbFwC4u4omkoIjLTHJZY='"
 
 # Optional: real mounts in the Azeroth theme. Without both values the endpoint
 # answers 204 and the theme falls back to Ping's own critters. The secret stays

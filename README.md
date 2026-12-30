@@ -10,7 +10,7 @@ want a quick way to swap a URL or a file without going through a chat app.
 
 - Email + password sign-up with username
 - Add contacts by username and accept/reject requests
-- Invite links + QR codes: generate a single-use link (valid 10 min) that
+- Invite links + QR codes: generate a single-use link (valid 7 days) that
   instantly connects you with whoever scans or opens it — no username needed
 - Send text messages, links, and files to accepted contacts
 - Slash commands in the composer: `/help`, `/theme`, `/font`, `/clear`,

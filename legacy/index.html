@@ -5,6 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0a0a0a" />
     <title>Ping</title>
+    <meta name="description" content="Du har fått en portal. Klicka på den." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Ping" />
+    <meta property="og:title" content="Ping: Wrath of the Lag King" />
+    <meta property="og:description" content="Du har fått en portal. Klicka på den." />
+    <meta property="og:image" content="https://wowping.se/assets/wow/share.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="stylesheet" href="/style.css?v=9" />
     <link rel="stylesheet" href="/wow.css?v=1" />
     <link rel="manifest" href="/assets/manifest/manifest.webmanifest" />
@@ -14,8 +23,8 @@
     <script>
       (function () {
         try {
-          var t = localStorage.getItem('ping-theme');
-          if (t) document.documentElement.setAttribute('data-theme', t);
+          var t = localStorage.getItem('ping-theme') || 'wow';
+          document.documentElement.setAttribute('data-theme', t);
           var f = localStorage.getItem('ping-font');
           if (f) document.documentElement.setAttribute('data-font', f);
         } catch (e) {}

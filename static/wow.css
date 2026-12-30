@@ -864,7 +864,8 @@
 [data-theme='wow'] #attach-btn { --ico: url('/assets/wow/icons/ui-attach.svg'); }
 [data-theme='wow'] #emoji-btn { --ico: url('/assets/wow/icons/ui-emoji.svg'); }
 [data-theme='wow'] .composer-send { --ico: url('/assets/wow/icons/ui-send.svg'); }
-[data-theme='wow'] #settings-btn { display: inline-flex; --ico: url('/assets/wow/icons/ui-settings.svg'); }
+[data-theme='wow'] #settings-btn { display: inline-flex; --ico: url('/assets/wow/art/ui-cog.png'); }
+[data-theme='wow'] #settings-btn::before { width: 26px; height: 26px; }
 [data-theme='wow'] #gallery-btn { --ico: url('/assets/wow/icons/chest.svg'); }
 [data-theme='wow'] #disappearing-btn { --ico: url('/assets/wow/icons/hourglass.svg'); }
 [data-theme='wow'] #disappearing-btn:not(.active)::before { filter: grayscale(1); opacity: 0.7; }
@@ -882,11 +883,11 @@
 [data-theme='wow'] #wow-corner h3 { display: flex; align-items: center; gap: 8px; }
 [data-theme='wow'] #wow-corner h3::before {
   content: '';
-  width: 21.33px;
-  height: 21.33px;
-  background: url('/assets/wow/icons/lantern.svg') center / contain no-repeat;
+  width: 28px;
+  height: 28px;
+  background: url('/assets/wow/art/ui-lantern.png') center / contain no-repeat;
 }
-[data-theme='wow'] #wow-corner .wow-quests h3::before { background-image: url('/assets/wow/icons/scroll.svg'); }
+[data-theme='wow'] #wow-corner .wow-quests h3::before { background-image: url('/assets/wow/art/ui-scroll.png'); }
 
 [data-theme='wow'] .wow-credit { margin-top: 22px; font-size: 0.75rem; color: hsl(40 14% 62%); }
 [data-theme='wow'] .wow-credit a { color: var(--accent); }
@@ -1145,7 +1146,7 @@
   background: none;
   cursor: pointer;
 }
-[data-theme='wow'] #wow-purse button .wow-icon { width: 28px; height: 28px; }
+[data-theme='wow'] #wow-purse button .wow-icon { width: 32px; height: 32px; }
 [data-theme='wow'] #wow-purse button:hover { background: var(--stone-hi); }
 [data-theme='wow'] #wow-purse button:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
 [data-theme='wow'] #wow-purse .gain { color: hsl(113 80% 60%); font-weight: 700; white-space: nowrap; }
