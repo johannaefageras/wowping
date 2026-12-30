@@ -1393,3 +1393,12 @@
 @media (min-width: 1181px) and (min-height: 861px) {
   [data-theme='wow'] .wow-lv b { font-size: 0.78rem; }
 }
+
+/* Platsnamnet ska gå att läsa även mot ljusa och detaljrika bilder */
+[data-theme='wow'] #wow-loading .wow-zone {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 12px;
+  padding: 5px 16px 7px;
+  background: hsl(226 40% 5% / 0.78);
+}

@@ -373,7 +373,7 @@
     const path = $("#auth-path").textContent;
     const state = Object.keys(AUTH_STATES).find((k) => AUTH_STATES[k].path === path);
     if (state) setAuthState(state);
-    document.title = on ? "Ping · Azeroth" : "Ping";
+    document.title = on ? `Ping · ${zone ? zone[1] : "Azeroth"}` : "Ping";
     if (!on) originals.clear();
   }
 
@@ -1800,26 +1800,51 @@
     ["oknen", "404-öknen", 82],
     ["lavariket", "Prod, en fredag", 72],
     ["svavaroarna", "Molnet", 14],
+    ["pingfyren", "Pingfyren", 8],
+    ["vardhuset-afk", "Värdshuset AFK", 6],
+    ["legacy-ruinerna", "Legacy-ruinerna", 96],
+    ["cachen", "Cachen", 94],
+    ["merge-passet", "Merge-passet", 17],
+    ["sommarstugan", "Sommarstugan", 6],
+    ["feskekorka", "Feskekörka", 96],
+    ["sidoprojektens-kyrkogard", "Sidoprojektens kyrkogård", 94],
+    ["utanfor-scope", "Utanför scope", 8],
+    ["botten-av-backloggen", "Botten av backloggen", 93],
+    ["ersattningstrafik", "Ersättningstrafik", 85],
+    ["nedre-serverhallen", "Nedre serverhallen", 9],
+    ["fikaberget", "Fikaberget", 11],
+    ["zen-laget", "Zen-läget", 98],
+    ["regextornet", "Regextornet", 8],
+    ["skargarden-utan-tackning", "Skärgården utan täckning", 4],
+    ["piratviken", "Piratviken", 91],
+    ["midnattsmarknaden", "Midnattsmarknaden", 90],
+    ["branch-skogen", "Branch-skogen", 11],
+    ["kraschplatsen", "Kraschplatsen", 91],
   ];
   const TRAVEL_EVERY = 45 * 60 * 1000;
   let zone = null;
   let arrivedAt = 0;
-  function travel() {
+  function travel(to) {
     const last = store.get("zone", null);
-    zone = pick(ZONES.filter(([file]) => file !== last));
+    zone = to || pick(ZONES.filter(([file]) => file !== last));
     arrivedAt = Date.now();
     store.set("zone", zone[0]);
     root.style.setProperty("--scene", `url("/assets/wow/${zone[0]}.png")`);
     root.style.setProperty("--scene-x", zone[2] + "%");
+    document.title = `Ping · ${zone[1]}`;
   }
   setInterval(() => {
     if (isOn() && !document.hidden && Date.now() - arrivedAt > TRAVEL_EVERY) travel();
   }, 60000);
   COMMANDS.push({
     name: "hearth",
-    summary: "res till en annan plats",
-    run() {
-      travel();
+    arg: "plats",
+    summary: "res till en annan plats. Skriv till exempel /hearth Pingfyren för att välja",
+    run(ctx, args) {
+      const want = args.trim().toLowerCase();
+      const to = want && ZONES.find(([, name]) => name.toLowerCase().startsWith(want));
+      if (want && !to) return ctx.systemLine(`Dit går ingen flygrutt. Du kan resa till ${ZONES.map(([, name]) => name).join(", ")}.`);
+      travel(to);
       loadingScreen();
     },
   });
