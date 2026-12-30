@@ -739,7 +739,6 @@
   border: 2px solid var(--q, var(--bronze));
   box-shadow: 0 0 0 1px var(--ink);
 }
-[data-theme='wow'] .wow-wild .pic.wow-icon { object-fit: contain; }
 [data-theme='wow'] .wow-wild .pic.mount { object-fit: cover; }
 [data-theme='wow'] .wow-wild .info { min-width: 0; }
 [data-theme='wow'] .wow-wild strong {
@@ -892,13 +891,6 @@
 [data-theme='wow'] .wow-credit { margin-top: 22px; font-size: 0.75rem; color: hsl(40 14% 62%); }
 [data-theme='wow'] .wow-credit a { color: var(--accent); }
 
-@media (max-height: 720px) {
-  [data-theme='wow'] .wow-wild .pic.wow-icon { width: 46.67px; height: 46.67px; }
-}
-@media (min-height: 721px) {
-  [data-theme='wow'] .wow-wild .pic.wow-icon { width: 89.33px; height: 89.33px; }
-}
-
 /* --- Avatarväljaren --- */
 [data-theme='wow'] #user-info .wow-portrait { padding: 0; }
 [data-theme='wow'] #user-info .wow-portrait:hover { border-color: var(--fg); }
@@ -1029,7 +1021,6 @@
 }
 [data-theme='wow'] #wow-stable .frame { display: grid; place-items: center; height: 184px; }
 [data-theme='wow'] #wow-stable .frame img { width: 184px; height: 184px; object-fit: contain; }
-[data-theme='wow'] #wow-stable .frame .wow-icon { width: 128px; height: 128px; }
 [data-theme='wow'] #wow-stable .frame b { font: 700 6rem var(--font-head); color: var(--q); }
 [data-theme='wow'] #wow-stable .info strong {
   display: block;
@@ -1056,7 +1047,7 @@
 [data-theme='wow'] #wow-stable .tab:focus-visible { outline-offset: -5px; }
 [data-theme='wow'] #wow-stable .shelf { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 [data-theme='wow'] #wow-stable .mounts .stall { aspect-ratio: 4 / 3; }
-[data-theme='wow'] #wow-stable .shelf.small { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); }
+[data-theme='wow'] #wow-stable .shelf.small { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
 [data-theme='wow'] #wow-stable .stall {
   display: grid;
   place-items: center;
@@ -1067,18 +1058,16 @@
   background: hsl(226 26% 7%);
 }
 [data-theme='wow'] #wow-stable .stall img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
-[data-theme='wow'] #wow-stable .stall .wow-icon { width: 40px; height: 40px; }
 [data-theme='wow'] #wow-stable .stall b { font: 700 2rem var(--font-head); color: var(--q); }
 [data-theme='wow'] #wow-stable .stall:hover { background: hsl(226 20% 14%); }
 [data-theme='wow'] #wow-stable .stall[aria-pressed='true'] { border-color: var(--q); box-shadow: 0 0 0 2px var(--q); }
 [data-theme='wow'] #wow-stable .stall.locked { border-color: color-mix(in srgb, var(--q) 28%, #000); }
-[data-theme='wow'] #wow-stable .locked :is(img, .wow-icon) { filter: brightness(0) opacity(0.55); }
+[data-theme='wow'] #wow-stable .locked img { filter: brightness(0) opacity(0.55); }
 [data-theme='wow'] #wow-stable .stall.locked { background: hsl(226 14% 20%); }
 @media (max-width: 600px) {
   [data-theme='wow'] #wow-stable .show { grid-template-columns: 112px 1fr; gap: 12px; padding: 12px; }
   [data-theme='wow'] #wow-stable .frame { height: 112px; }
   [data-theme='wow'] #wow-stable .frame img { width: 112px; height: 112px; }
-  [data-theme='wow'] #wow-stable .frame .wow-icon { width: 80px; height: 80px; }
   [data-theme='wow'] #wow-stable .frame b { font-size: 4rem; }
   [data-theme='wow'] #wow-stable .info strong { font-size: 1.15rem; }
   [data-theme='wow'] #wow-stable .shelf { gap: 6px; }

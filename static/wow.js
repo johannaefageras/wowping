@@ -1576,7 +1576,7 @@
     const foot = node("div", "foot");
     foot.append(coins(purse()));
     [
-      [`Stallet (${ownedMounts().length}/${Object.keys(MOUNTS).length})`, openStable],
+      [`Stallet (${caught()}/${Object.keys(MOUNTS).length + Object.keys(CRITTERS).length})`, openStable],
       ["Handlaren", openShop],
     ].forEach(([text, open]) => {
       const b = node("button", "link", text);
@@ -1919,26 +1919,60 @@
   corner.append(wildBox, questBox);
   $("#sidebar-footer").before(corner);
 
+  // Smådjuren. Id = filnamnet på Cloudinary, precis som för mounts.
   const CRITTERS = {
-    frog: ["Buggrodan", "vanlig", "Äter en bugg. Lämnar två."],
-    turtle: ["Laggpaddan", "vanlig", "Kommer fram. Så småningom."],
-    panda: ["Nullpandan", "vanlig", "Finns. Eller gör den?"],
-    rabbit: ["Cachekaninen", "vanlig", "Du ser den gamla versionen."],
-    snail: ["Byggsnigeln", "vanlig", "npm install. Fortfarande."],
-    clownfish: ["Node_modules-fisken", "ovanlig", "Den var liten när den installerades."],
-    bee: ["Debuggbiet", "ovanlig", "Surrar tills du hittar felet."],
-    pig: ["Spagettigrisen", "ovanlig", "Lever på gammal kod."],
-    jellyfish: ["CSS-maneten", "ovanlig", "Flyter. Ingen vet varför."],
-    octopus: ["Mergekraken", "sällsynt", "Åtta armar. Åtta konflikter."],
-    ghost: ["Spökprocessen", "sällsynt", "kill -9 hjälper inte."],
-    skeleton: ["Skelettet i kön", "sällsynt", "Väntar fortfarande på code review."],
-    robot: ["Promptroboten", "sällsynt", "Helt säker. Helt fel."],
-    dog: ["Dagny", "episk", "Tank, healer och dps. För en godis."],
-    rex: ["Legacyrexen", "episk", "Skriven 2009. Rör den inte."],
-    ufo: ["Okänt flygande objekt", "episk", "[object Object]"],
-    cat: ["Zingo, tangentbordets herre", "legendarisk", "Lägger sig på Enter mitt i pullen."],
-    dragon: ["Produktions\u00addraken", "legendarisk", "Vaknar fredagar klockan fyra."],
+    squirrel: ["Ekorren", "vanlig", "Har glömt var allt ligger."],
+    frog: ["Grodan", "vanlig", "Har suttit där hela tiden."],
+    snail: ["Snigeln", "vanlig", "Är på väg. Var på väg i går också."],
+    rabbit: ["Kaninen", "vanlig", "Var en. Är nu elva."],
+    turtle: ["Sköldpaddan", "vanlig", "Bor hemma."],
+    mouse: ["Musen", "vanlig", "Hittade ost. Delar inte."],
+    duckling: ["Ankungen", "vanlig", "Följer efter dig. Du är mamma nu."],
+    pigeon: ["Duvan", "vanlig", "Har brev till dig. Går hellre än flyger."],
+    ladybug: ["Nyckelpigan", "vanlig", "Många prickar. Inget körkort."],
+    bumblebee: ["Humlan", "vanlig", "Borde inte kunna flyga. Har inte fått veta det."],
+    butterfly: ["Fjärilen", "vanlig", "Före detta larv. Pratar inte om det."],
+    crab: ["Krabban", "vanlig", "Går åt sidan. Principsak."],
+    "baby-chick": ["Kycklingen", "vanlig", "Nykläckt. Redan förbannad."],
+    hamster: ["Hamstern", "vanlig", "Har middag i kinderna. Din."],
+    fox: ["Räven", "ovanlig", "Säger ingenting. Man har frågat."],
+    owl: ["Ugglan", "ovanlig", "Vaken. Besviken."],
+    otter: ["Uttern", "ovanlig", "Har en favoritsnäcka. Det är en bra snäcka."],
+    badger: ["Grävlingen", "ovanlig", "Nattskift sedan 1987."],
+    bat: ["Fladder\u00admusen", "ovanlig", "Hänger lite."],
+    puffin: ["Lunnefågeln", "ovanlig", "Klädd för fest. Luktar fisk."],
+    beaver: ["Bävern", "ovanlig", "Har bygglov. Tror den."],
+    seal: ["Sälen", "ovanlig", "Ligger. Det är hela planen."],
+    lamb: ["Lammet", "ovanlig", "Mjuk. Ingen impulskontroll."],
+    chameleon: ["Kameleonten", "ovanlig", "Smälter in. Tycker den själv."],
+    raccoon: ["Tvättbjörnen", "sällsynt", "Det där var ditt. Var."],
+    "red-panda": ["Röda pandan", "sällsynt", "Försöker se farlig ut. Misslyckas."],
+    raven: ["Korpen", "sällsynt", "Minns ditt ansikte. Har din nyckel."],
+    penguin: ["Pingvinen", "sällsynt", "Fel halvklot. Rätt attityd."],
+    lynx: ["Lodjursungen", "sällsynt", "Kommer att bli farlig. Snart."],
+    octopus: ["Bläckfisken", "sällsynt", "Åtta armar. Ingen är ledig."],
+    sloth: ["Sengångaren", "sällsynt", "Svarar på måndag."],
+    hermelin: ["Hermelinen", "sällsynt", "Vit på vintern. Skyldig året om."],
+    "american-bully": ["Dagny", "episk", "Tank, healer och dps. För en godis."],
+    "arctic-fox": ["Fjällräven", "episk", "Lyser i mörkret. Vet om det."],
+    wolf: ["Vargvalpen", "episk", "Ylar åt mikron."],
+    "white-owl": ["Fjällugglan", "episk", "Vet något. Säger inget. Blinkar."],
+    capybara: ["Kapybaran", "episk", "Apelsinen ska sitta där."],
+    "zingo-pet": ["Zingo, tangentbordets herre", "legendarisk", "Lägger sig på Enter mitt i pullen."],
+    dragon: ["Drakungen", "legendarisk", "Nyser eld. Ber om ursäkt."],
+    moose: ["Fickälgen", "legendarisk", "Går i fickan. Hornen gör det inte."],
   };
+  // De första smådjuren är utbytta. Den som fångat ett sådant har kvar närmaste släkting.
+  const OLD_PETS = {
+    panda: "red-panda", clownfish: "puffin", bee: "bumblebee", pig: "badger", jellyfish: "seal", ghost: "raven",
+    skeleton: "raccoon", robot: "penguin", dog: "american-bully", rex: "wolf", ufo: "white-owl", cat: "zingo-pet",
+  };
+  const petId = (id) => (Object.hasOwn(OLD_PETS, id) ? OLD_PETS[id] : id);
+  function critter(id) {
+    const pet = known(CRITTERS, petId(id)) || "frog";
+    const [name, rarity, text] = CRITTERS[pet];
+    return { name, rarity, text, pet };
+  }
   // Pings egna mounts. Id = filnamnet på Cloudinary. Alla kan ges bort med /loot
   // och det exakta namnet; de med gift dyker dessutom aldrig upp vilt.
   const MOUNTS = Object.fromEntries(
@@ -2042,7 +2076,7 @@
     return Object.keys(MOUNTS).find((id) => MOUNTS[id].name.toLowerCase() === n);
   };
 
-  const refKey = (ref) => (ref.own ? "o:" + ref.own : ref.pet || "m" + ref.mount);
+  const refKey = (ref) => (ref.own ? "o:" + ref.own : ref.pet ? petId(ref.pet) : "m" + ref.mount);
   function keep(ref) {
     const pets = store.get("pets", []);
     if (!pets.some((p) => refKey(p) === refKey(ref))) store.set("pets", pets.concat(ref));
@@ -2053,7 +2087,7 @@
 
   // Samma stora ögonblick för gåvor och för det man fångar själv.
   function celebrateCatch(c, title) {
-    const pic = c.own ? mountPicture(c.own, 768) : c.image ? creaturePicture(c, () => pic.remove()) : icon(c.pet, "pic");
+    const pic = c.own ? mountPicture(c.own, 768) : c.image ? creaturePicture(c, () => pic.remove()) : /^it-/.test(c.pet) ? icon(c.pet, "pic") : mountPicture(c.pet, 768);
     if (c.own) pic.alt = c.name;
     overlay(
       [
@@ -2131,8 +2165,7 @@
       const m = MOUNTS[ref.own];
       return m && { ...m, own: ref.own };
     }
-    const c = CRITTERS[ref.pet];
-    return c && { name: c[0], rarity: c[1], text: c[2], pet: ref.pet };
+    return critter(ref.pet);
   }
 
   async function spawn(rareUp) {
@@ -2156,12 +2189,11 @@
   }
 
   function creaturePicture(c, onFail) {
-    if (c.own) {
-      const pic = mountPicture(c.own);
+    if (!c.image) {
+      const pic = mountPicture(c.own || c.pet);
       pic.className = "pic mount own";
       return pic;
     }
-    if (!c.image) return icon(c.pet, "pic");
     const img = new Image();
     img.alt = "";
     img.className = "pic mount";
@@ -2222,14 +2254,14 @@
     n.setAttribute("role", "status");
     wildBox.append(n);
     if (c && c.image) wildBox.append(node("p", "source", "Mountdata från Blizzard Entertainment"));
-    const open = node("button", "to-stable", `Öppna stallet (${ownedMounts().length}/${Object.keys(MOUNTS).length})`);
+    const open = node("button", "to-stable", `Öppna stallet (${caught()}/${Object.keys(MOUNTS).length + Object.keys(CRITTERS).length})`);
     open.type = "button";
     open.addEventListener("click", openStable);
     wildBox.append(open);
   }
 
   // ── Stallet: allt man har fångat eller fått ────────────────
-  const ownedMounts = () => store.get("pets", []).filter((p) => p.own && MOUNTS[p.own]);
+  const caught = () => new Set(store.get("pets", []).filter((p) => (p.own ? MOUNTS[p.own] : p.pet)).map(refKey)).size;
   let panel = null;
   function closePanel() {
     if (!panel) return;
@@ -2274,13 +2306,13 @@
     const show = node("section", "show");
     const cells = new Map();
     function look(ref) {
-      const c = ref.own ? { ...MOUNTS[ref.own], own: ref.own } : { name: CRITTERS[ref.pet][0], rarity: CRITTERS[ref.pet][1], text: CRITTERS[ref.pet][2], pet: ref.pet };
+      const c = ref.own ? { ...MOUNTS[ref.own], own: ref.own } : critter(ref.pet);
       const mine = has(ref);
       const secret = !mine && c.gift;
       cells.forEach((cell, key) => cell.setAttribute("aria-pressed", String(key === refKey(ref))));
       show.className = "show q-" + RARITY[c.rarity] + (mine ? "" : " locked");
       const frame = node("div", "frame");
-      frame.append(secret ? node("b", "", "?") : c.own ? mountPicture(c.own, 512) : icon(c.pet, "pic"));
+      frame.append(secret ? node("b", "", "?") : mountPicture(c.own || c.pet, 512));
       const info = node("div", "info");
       info.setAttribute("role", "status");
       info.append(
@@ -2308,13 +2340,13 @@
       grid.setAttribute("role", "group");
       grid.setAttribute("aria-label", label);
       refs.forEach((ref) => {
-        const m = ref.own ? MOUNTS[ref.own] : { name: CRITTERS[ref.pet][0], rarity: CRITTERS[ref.pet][1] };
+        const m = ref.own ? MOUNTS[ref.own] : critter(ref.pet);
         const mine = has(ref);
         const b = node("button", "stall q-" + RARITY[m.rarity] + (mine ? "" : " locked"));
         b.type = "button";
         b.title = mine ? m.name : "???";
         b.setAttribute("aria-label", mine ? `${m.name}, ${m.rarity}` : `Okänd, ${m.rarity}`);
-        b.append(!mine && m.gift ? node("b", "", "?") : ref.own ? mountPicture(ref.own, 160) : icon(ref.pet, "pic"));
+        b.append(!mine && m.gift ? node("b", "", "?") : mountPicture(ref.own || ref.pet, 160));
         b.addEventListener("click", () => {
           look(ref);
           s.scrollTop = 0; // på mobilen rullar hela stallet, så visa kortet

@@ -33,25 +33,9 @@ ICONS = {
     "demonhunter": f"{UI}/view-eye",
     "evoker": "Pet Animals/dinosaur-toy-pteranodon",
     "unknown": "Users/anonymous-user",
-    # Creatures
-    "frog": "Pet Animals/frog",
-    "turtle": "Pet Animals/turtle",
-    "panda": "Pet Animals/cute-panda-bear-toy",
-    "rabbit": "Pet Animals/rabbit-1",
-    "snail": "Ecology/cute-snail-animal",
-    "clownfish": "Pet Animals/clownfish-sea-animal",
-    "bee": "Pet Animals/flying-honey-bee-insect-animal",
-    "pig": "Pet Animals/pig",
-    "jellyfish": "Pet Animals/jellyfish-sea-animal",
-    "octopus": "Pet Animals/octopus-sea-animal",
-    "ghost": f"{HOBBY}/horror-ghost",
-    "robot": "School & Science/explorer-robot",
-    "skeleton": "School & Science/pixel-art-skeleton-zombie",
+    # Zingo and Dagny, for loot with their names in it
     "dog": "Pet Animals/dog-wearing-scarf",
-    "rex": "Pet Animals/dinosaur-toy-trex",
-    "ufo": "School & Science/ufo-alien-spaceship",
     "cat": "Pet Animals/cute-cat-pet",
-    "dragon": "Pet Animals/dinosaur-toy-pteranodon",
     # Loot, achievements and quests
     "backpack": "Shopping & Shipping/backpack-school-bag",
     "shop": "Shopping & Shipping/shop",
@@ -137,8 +121,6 @@ RECOLOR = {
     "demonhunter": swap(BLUE, ("#e4ffc0", "#8ae83c", "#3a9a34", "#2a6e30", "#24592e")),
     # Teal whelp
     "evoker": swap(BROWN, ("#d8fff0", "#c0ffe4", "#8ce8c8", "#40b894", "#267a6c", "#1e5450")),
-    # A dragon, if you squint
-    "dragon": swap(BROWN, ("#ffd744", "#ffd744", "#ffb92d", "#e35949", "#a32e2e", "#6a1c26")),
     # Two humans with new skin, hair and clothes
     "av-orc": swap(BROWN, ("#ebf39f", "#c8e88a", "#7bb439", "#5f9a34", "#4a6d22", "#323c39"))
     | {"#35324d": "#2d2b29", "#394486": "#4a4644", "#4357d0": "#a32e2e", "#639bff": "#e35949"},
