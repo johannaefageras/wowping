@@ -17,7 +17,8 @@
   // Det här följer kontot (tabellen wow_saves). Resten gäller bara webbläsaren.
   const SAVED = [
     "purse", "paid", "bag", "pets", "companion", "wild", "wild-next", "wild-rare", "grip",
-    "quests", "achievements", "class-changes", "levels", "seen-dings", "seen-gifts",
+    "quests", "achievements", "class-changes", "levels", "seen-dings", "seen-gifts", "secret", "chain",
+    "xp", "boost",
   ];
 
   const store = {
@@ -129,7 +130,9 @@
     const avatar = store.get("avatar", null);
     if (!currentUser) return;
     if (presenceChannel && presenceChannel.state === "joined") {
-      presenceChannel.track({ online_at: new Date().toISOString(), klass, avatar });
+      const look = { online_at: new Date().toISOString(), klass, avatar };
+      if (loaded) look.level = myLevel();
+      presenceChannel.track(look);
     } else if (tries > 0) {
       setTimeout(() => shareLook(tries - 1), 500);
     }
@@ -191,12 +194,103 @@
     store.set("avatars", avatars);
     store.set("classes", classes);
     decorateFrames();
+    if (levelOff) return;
+    const { data: rows, error: failed } = await sb.from("profiles").select("id, wow_level").in("id", ids);
+    if (failed) return noLevelColumn(failed);
+    rows.forEach((p) => p.wow_level && rememberLevel(p.id, p.wow_level));
+    decorateFrames();
   }
 
-  const levelOf = (userId) => (store.get("levels", {})[userId] || {}).level || "??";
+  // ── Level och XP ───────────────────────────────────────────
+  // XP kommer av det man gör. Level räknas alltid ut från XP och sparas aldrig
+  // för sig. boost är XP från den enda karaktärsboost en vän kan ge.
+  const LEVEL_CAP = 90;
+  const xpNeed = (level) => 200 + 35 * (level - 1); // från den här levelen till nästa
+  const xpAt = (level) => {
+    let sum = 0;
+    for (let l = 1; l < level; l++) sum += xpNeed(l);
+    return sum;
+  };
+  const XP = {
+    day: 25, whispers: 20, duel: 40, auto: 75, free: 100, group: 150, all: 75,
+    achievement: 100, secret: 250, step: 75, chain: 400,
+    vanlig: 30, ovanlig: 45, sällsynt: 75, episk: 120, legendarisk: 200,
+  };
+  // Belöningar i liggaren (paid) ger XP efter sitt id, så att sammanslagningen
+  // av två enheter kan räkna bort dubbletter.
+  function xpFor(id) {
+    const [kind, , part] = id.split(":");
+    if (kind === "day") return !part ? XP.day : part[0] === "w" ? XP.whispers : XP.duel;
+    if (kind === "quest") return XP[part] || 0;
+    return { ach: XP.achievement, secret: XP.secret, step: XP.step, chain: XP.chain }[kind] || 0;
+  }
+  function myXp() {
+    let left = store.get("xp", 0) + store.get("boost", 0);
+    let level = 1;
+    while (level < LEVEL_CAP && left >= xpNeed(level)) left -= xpNeed(level++);
+    return { level, have: left, need: level < LEVEL_CAP ? xpNeed(level) : 0 };
+  }
+  const myLevel = () => myXp().level;
+
+  let xpTimer = null;
+  function gainXp(n) {
+    if (!n || !isOn()) return;
+    const before = myLevel();
+    store.set("xp", store.get("xp", 0) + n);
+    drawXp(n);
+    levelUp(before);
+  }
+  function levelUp(before, only) {
+    const now = myLevel();
+    if (now <= before) return;
+    let gold = 0;
+    for (let l = only ? now : before + 1; l <= now; l++) if (earnOnce("lvl:" + l, l * G)) gold += l * G;
+    showLevel(now, gold);
+    shareLevel();
+  }
+  // Allt man gjorde innan XP fanns räknas, en gång.
+  function seedXp() {
+    if (store.get("xp", null) !== null) return;
+    const old = store.get("achievements", []).length * XP.achievement + store.get("pets", []).length * 50;
+    store.set("xp", old);
+    if (!old) return;
+    achQueue.push(["Nu finns det XP", "Allt du redan gjort räknas", `${old} XP för gammal möda.`, "medal"]);
+    nextAchievement();
+  }
+
+  // Vänner ser levelen via presence, och via profiles.wow_level när man är offline.
+  let levelOff = false; // kolumnen finns inte
+  function noLevelColumn(error) {
+    if (["42703", "PGRST204"].includes(error.code)) levelOff = true;
+  }
+  async function shareLevel() {
+    shareLook();
+    const level = myLevel();
+    const id = currentUser.id;
+    if (levelOff || same(store.get("level-sent", null), { id, level })) return;
+    const { error } = await sb.from("profiles").update({ wow_level: level }).eq("id", id).select("id").single();
+    if (error) noLevelColumn(error);
+    else store.set("level-sent", { id, level });
+  }
+  function rememberLevel(userId, level, at = new Date().toISOString()) {
+    const levels = store.get("levels", {});
+    const old = levels[userId];
+    if (old && (old.level === level || old.at > at)) return;
+    store.set("levels", { ...levels, [userId]: { level, at } });
+  }
+  function levelOf(userId) {
+    if (currentUser && userId === currentUser.id) return loaded || store.get("xp", null) !== null ? myLevel() : null;
+    try {
+      const metas = presenceChannel ? presenceChannel.presenceState()[userId] : null;
+      const live = metas && metas.filter((m) => m && Number.isInteger(m.level) && m.level > 0 && m.level <= LEVEL_CAP).pop();
+      if (live) rememberLevel(userId, live.level);
+    } catch (e) {}
+    return (store.get("levels", {})[userId] || {}).level || null;
+  }
 
   // ── Språk ──────────────────────────────────────────────────
   const TEXT = [
+    ["#font-picker [data-font='radon'] .font-name", "Legerdemain"],
     ["#auth-titletext", "ping@azeroth: "],
     ["#auth-tabs [data-tab=login]", "enter world"],
     ["#auth-tabs [data-tab=signup]", "ny karaktär"],
@@ -410,7 +504,12 @@
     fickportalen: ["Fickportalen", "episk", 'Väska, en plats, oändligt djup | Tuggummi från 2003 ingår | "Allt finns kvar där nere. Någonstans."'],
     osynlighetsvasten: ["Osynlighetsvästen", "legendarisk", 'Bröst | +100 osynlighet | "Ingen frågar vad du gör här. Ingen har någonsin frågat."'],
     konfliktlosaren: ["Konfliktlösaren", "legendarisk", 'Tvåhandshammare | +39 mot merge-konflikter | "Behåll båda. Krossa resten."'],
+    // Bara från questkedjor: varken påsen eller Handlaren har dem.
+    "beslagtagna-rakmackan": ["Den beslagtagna räkmackan", "episk", 'Förtäring | +15 mättnad | −30 förtroende för fåglar | "Bevis A. Får inte ätas upp. Igen."', "kedja"],
+    skyddsamuletten: ["Fredagsdeployens skyddsamulett", "legendarisk", 'Hals | +100 självförtroende | Ger inget faktiskt skydd | "Tryck inte på knappen. Alla trycker på knappen."', "kedja"],
+    "zingos-nad": ["Zingos nåd", "legendarisk", 'Dokument | Ger tillåtelse att bo kvar | "Tills vidare."', "kedja"],
   };
+  const COMMON = Object.keys(ITEMS).filter((id) => !ITEMS[id][3]);
   const itemByName = (name) => {
     const n = name.trim().toLowerCase();
     return Object.keys(ITEMS).find((id) => ITEMS[id][0].toLowerCase() === n);
@@ -458,12 +557,13 @@
       const card = ding ? node("div", "wow-only wow-ding") : lootCard(loot[2], loot[3], loot[4]);
       if (ding) {
         card.append(node("b", "", "DING!"), node("strong", "", `Level ${ding[2]}`));
-        card.append(node("span", "", `${ding[1]} har gått upp i level. Grats!`));
+        const self = ding[1] === (mine ? me() : friend);
+        card.append(node("span", "", self ? `${ding[1]} har gått upp i level. Grats!` : `${ding[1]} fick en karaktärsboost av ${mine ? me() : friend}.`));
       } else {
         el.append(node("div", "wow-only wow-line loot", `${loot[1]} får loot:`));
       }
       el.append(card);
-      if (ding) rememberDing(ping, mine, Number(ding[2]));
+      if (ding) rememberDing(ping, mine, ding[1], Number(ding[2]));
       if (loot && !mine) {
         if (loot[3] === "legendarisk") achieve("legendary");
         const mount = mountByName(loot[2]);
@@ -482,6 +582,13 @@
       card.append(icon("coin-g"), words);
       el.append(card);
       if (!mine) receiveGold(ping, sum, gold[1]);
+      return;
+    }
+    const secret = text.match(RE_SECRET);
+    if (secret) {
+      el.classList.add("wow-special");
+      el.append(secretCard(secret[1], secret[2], mine));
+      if (!mine) whenLoaded(() => achieve("fooled"));
       return;
     }
     const action = text.match(RE_ACTION);
@@ -524,45 +631,64 @@
   };
 
   // ── Ding ───────────────────────────────────────────────────
-  let dingTimer = null;
+  // Två sorter: man berättar om sin egen level, eller boostar sin vän. Boosten
+  // räknas en gång per hjälte. Resten får man levla till själv.
   let dingWaiting = false;
-  function rememberDing(ping, mine, level) {
-    const heroId = mine ? ping.receiver_id : currentUser.id;
-    const levels = store.get("levels", {});
-    if (!levels[heroId] || levels[heroId].at < ping.created_at) {
-      levels[heroId] = { level, at: ping.created_at };
-      store.set("levels", levels);
-      decorateFrames();
-    }
-    if (!mine) whenLoaded(() => showDing(ping, level));
+  function rememberDing(ping, mine, name, level) {
+    const self = name === (mine ? me() : cap(selectedContact.username));
+    if (self) {
+      if (!mine && level <= LEVEL_CAP) {
+        rememberLevel(ping.sender_id, level, ping.created_at);
+        decorateFrames();
+      }
+    } else if (!mine) whenLoaded(() => takeBoost(Math.min(level, LEVEL_CAP)));
   }
-  function showDing(ping, level) {
-    const seen = store.get("seen-dings", []);
-    if (seen.includes(ping.id) || !isOn()) return;
-    store.set("seen-dings", seen.concat(ping.id).slice(-50));
-    // Vänta ut laddskärmen så att firandet inte hamnar bakom den. Finns flera
-    // osedda ding i historiken firas bara det senaste.
-    const wait = $("#wow-loading") ? 1900 : 250;
-    clearTimeout(dingTimer);
-    dingWaiting = true;
-    dingTimer = setTimeout(() => {
-      dingWaiting = false;
-      celebrate(level);
-      earnOnce("ding:" + ping.id, Math.min(level, 100) * G);
-      achieve("ding");
-    }, wait);
+  function takeBoost(level) {
+    const before = myLevel();
+    if (store.get("boost", 0) || level <= before) return;
+    store.set("boost", xpAt(level) - store.get("xp", 0));
+    drawXp();
+    levelUp(before, true);
   }
 
-  function celebrate(level) {
-    overlay([
+  // Firandet väntar på laddskärmen, öppna paneler och det som redan visas. Går man upp flera
+  // levels på en gång firas bara den sista.
+  let levelShown = null;
+  function showLevel(level, gold) {
+    levelShown = { level, gold: gold + (levelShown ? levelShown.gold : 0) };
+    if (dingWaiting) return;
+    dingWaiting = true;
+    const show = () => {
+      if (!isOn()) return void (dingWaiting = levelShown = null);
+      if ($("#wow-loading") || $("#wow-levelup") || panel || picker) return setTimeout(show, 400);
+      dingWaiting = false;
+      celebrate(levelShown.level, levelShown.gold);
+      levelShown = null;
+      achieve("ding");
+    };
+    setTimeout(show, $("#wow-loading") ? 1900 : 250);
+  }
+
+  function celebrate(level, gold) {
+    const content = [
       node("small", "", "Du har nått"),
       node("strong", "", `Level ${level}`),
       node("span", "", "+1 vishet · +1 ont i ryggen · −2 återhämtning"),
-      node("span", "purse", `+${Math.min(level, 100)} guld`),
-      node("em", "", "Klicka för att fortsätta grinda"),
-    ]);
+    ];
+    if (gold) content.push(node("span", "purse", `+${gold / G} guld`));
+    if (selectedContact) {
+      const b = node("button", "brag", `Skryt för ${them()}`);
+      b.type = "button";
+      b.addEventListener("click", brag);
+      content.push(b);
+    }
+    content.push(node("em", "", "Klicka för att fortsätta grinda"));
+    // Försvinner av sig själv, så att man inte måste klicka bort varje level.
+    const close = overlay(content);
+    setTimeout(close, 7000);
     SOUND.ding();
   }
+  const brag = () => sendLine(`* DING! ${me()} når level ${myLevel()}! Grats! *`);
 
   function overlay(content, cls) {
     closePanel();
@@ -588,6 +714,9 @@
     };
     const onKey = (e) => {
       if (e.key !== "Escape" && e.key !== "Enter") return;
+      if (e.key === "Enter" && e.target.closest && e.target.closest("#wow-levelup button")) return;
+      // Mitt i en mening? Då ska Enter skicka, inte bara stänga.
+      if (e.key === "Enter" && e.target.id === "text-input" && e.target.value.trim()) return close();
       e.preventDefault();
       e.stopPropagation();
       close();
@@ -595,6 +724,7 @@
     o.addEventListener("click", close);
     document.addEventListener("keydown", onKey, true);
     document.body.append(o);
+    return close;
   }
 
   // ── Unit frames ────────────────────────────────────────────
@@ -668,17 +798,29 @@
     // Guld: lägg på skillnaden, men räkna inte samma belöning från två enheter.
     const paid = { ...cloud.paid };
     let diff = local.purse - (base.purse == null ? PAY.start : base.purse);
+    let twice = 0; // XP som båda enheterna räknat
     Object.entries(local.paid || {}).forEach(([id, c]) => {
       const isNew = !Object.hasOwn(base.paid || {}, id);
-      if (isNew && Object.hasOwn(paid, id)) diff -= c;
-      else paid[id] = c;
+      if (isNew && Object.hasOwn(paid, id)) {
+        diff -= c;
+        twice += xpFor(id);
+      } else paid[id] = c;
     });
+    if (local.xp != null || cloud.xp != null)
+      out.xp =
+        base.xp == null || cloud.xp == null
+          ? Math.max(local.xp || 0, cloud.xp || 0)
+          : Math.max(0, cloud.xp + (local.xp || 0) - base.xp - twice);
     // Dagliga belöningar behöver bara minnas några dagar.
     const old = new Date(Date.now() - 4 * 86400000).toLocaleDateString("sv-SE");
     Object.keys(paid).forEach((id) => /^(day|quest):/.test(id) && id.split(":")[1] < old && delete paid[id]);
     out.paid = paid;
     const had = cloud.purse == null ? PAY.start : cloud.purse;
     out.purse = Math.max(0, Math.min(GOLD_CAP, had + diff));
+
+    // Den enhet som kommit längst i kedjan har rätt.
+    const far = (c) => (c ? c.done.length * 100 + (c.id ? c.step + 1 : 0) : -1);
+    out.chain = far(local.chain) >= far(cloud.chain) ? local.chain : cloud.chain;
 
     const levels = { ...cloud.levels };
     Object.entries(local.levels || {}).forEach(([id, l]) => {
@@ -692,7 +834,8 @@
       else {
         const n = { ...b.n };
         Object.entries(a.n).forEach(([id, x]) => (n[id] = Math.max(x, n[id] || 0)));
-        out.quests = { day: a.day, n, group: a.group || b.group, paid: a.paid || b.paid };
+        const field = [a.field, b.field].filter(Boolean).sort((x, y) => y.at - x.at)[0];
+        out.quests = { day: a.day, n, paid: a.paid || b.paid, swap: a.swap || b.swap, field };
       }
     } else out.quests = a || b;
     SAVED.forEach((k) => out[k] == null && delete out[k]);
@@ -801,7 +944,9 @@
     await Promise.race([syncSave(), new Promise((r) => setTimeout(r, 5000))]);
     if (!currentUser || currentUser.id !== id || !isOn()) return;
     loaded = true;
+    seedXp();
     waiting.splice(0).forEach((fn) => fn());
+    shareLevel();
     drawCorner();
     decorateFrames();
     saveSoon();
@@ -908,11 +1053,38 @@
 
   function vitals(userId, online) {
     const klass = classOf(userId);
+    const level = levelOf(userId);
     const box = node("span", "wow-only wow-vitals");
-    const label = node("small", "", `Level ${levelOf(userId)} ${klass ? CLASSES[klass] : "äventyrare"}`);
+    const title = klass ? CLASSES[klass] : "äventyrare";
+    const label = node("small", "", level ? `Level ${level} ${title}` : cap(title));
     const hp = node("span", "wow-hp" + (online ? "" : " off"), online ? "100%" : "Offline");
     box.append(label, hp);
     return box;
+  }
+  // Den egna ramen har en XP-mätare också.
+  function drawXp(gain) {
+    const info = $("#user-info");
+    if (!currentUser || !isOn()) return;
+    const old = $(".wow-vitals", info);
+    const box = vitals(currentUser.id, true);
+    if (levelOf(currentUser.id)) {
+      const { have, need, level } = myXp();
+      const text = need ? `${have}/${need}` : "Max";
+      const row = node("span", "wow-lv");
+      row.append($("small", box), node("b", gain ? "gain" : "", gain ? `+${gain} XP` : text));
+      const bar = node("span", "wow-xp");
+      bar.setAttribute("role", "img");
+      bar.setAttribute("aria-label", need ? `${have} av ${need} XP till level ${level + 1}` : "Högsta leveln");
+      bar.title = need ? `${need - have} XP kvar till level ${level + 1}` : "Högre än så går det inte";
+      bar.append(node("i"));
+      bar.firstChild.style.width = (need ? (have / need) * 100 : 100) + "%";
+      box.prepend(row);
+      box.append(bar);
+    }
+    if (old) old.replaceWith(box);
+    else currentUsernameEl.after(box);
+    clearTimeout(xpTimer);
+    if (gain) xpTimer = setTimeout(drawXp, 2600);
   }
 
   function decorateFrames() {
@@ -930,8 +1102,7 @@
     mine.addEventListener("click", openPicker);
     info.prepend(mine);
     if (hadFocus) mine.focus();
-    const v = vitals(currentUser.id, true);
-    currentUsernameEl.after(v);
+    drawXp();
     contactsList.querySelectorAll(".contact-item[data-recipient-id]").forEach((el) => {
       el.querySelectorAll(".wow-only").forEach((n) => n.remove());
       const id = el.dataset.recipientId;
@@ -1018,7 +1189,7 @@
     await baseLoadPings();
     settleDuels(false);
     if (!selectedContact || !isOn()) return;
-    loadGroupQuest();
+    loadDay();
     const id = selectedContact.recipientId;
     const { count, error } = await sb
       .from("pings")
@@ -1051,6 +1222,9 @@
     collector: ["Djursamlare", "Fånga fem olika varelser", "egg"],
     rich: ["Guldfeber", "Ha 500 guld samtidigt", "gold"],
     generous: ["Rund under fötterna", "Ge bort guld", "gift"],
+    saga: ["Fortsättning följer", "Klara en hel questkedja", "book"],
+    agent: ["Dubbelspel", "Klara ett hemligt uppdrag", "av-skuggposten"],
+    fooled: ["Erfarenhet av människor", "Bli lurad av ett hemligt uppdrag", "av-gastkonto"],
     hoarder: ["Samlarproblem", "Hitta alla 16 prylar", "backpack"],
     sink: ["Allt för ingenting", "Köp ingenting för tusen guld", "crate"],
     poke: ["Sluta peta", "Peta på ditt eget porträtt tills det tröttnar", "gloves"],
@@ -1123,7 +1297,7 @@
   const G = 10000;
   const S = 100;
   const GOLD_CAP = 9999999 * G;
-  const PAY = { start: 50 * G, day: 2 * G, quest: 3 * G, allQuests: 10 * G, duel: 2 * G, achievement: 5 * G };
+  const PAY = { start: 50 * G, day: 2 * G, allQuests: 10 * G, duel: 2 * G, achievement: 5 * G };
   const BOUNTY = { vanlig: 1 * G, ovanlig: 2 * G, sällsynt: 5 * G, episk: 12 * G, legendarisk: 40 * G };
   const COINS = [["g", "guld", G], ["s", "silver", S], ["k", "koppar", 1]];
   const purse = () => store.get("purse", PAY.start);
@@ -1191,7 +1365,8 @@
     const paid = store.get("paid", {});
     if (Object.hasOwn(paid, id)) return false;
     store.set("paid", { ...paid, [id]: c });
-    earn(c);
+    if (c) earn(c);
+    gainXp(xpFor(id));
     return true;
   }
   function spend(c) {
@@ -1253,7 +1428,10 @@
       name: "Reparera rustningen",
       price: 75 * S,
       text: "Efter alla gånger du stod i elden.",
-      do: () => pick(["Klart. Den var hel från början.", "Smeden suckar. Klart.", "Lagad. Den luktar fortfarande eld."]),
+      do() {
+        complete("underhall");
+        return pick(["Klart. Den var hel från början.", "Smeden suckar. Klart.", "Lagad. Den luktar fortfarande eld."]);
+      },
     },
     {
       icon: "crate",
@@ -1313,12 +1491,8 @@
   // annan enhet varken sälja dem igen eller få tillbaka dem.
   const SLOTS = 16;
   const SELL = { vanlig: 5 * S, ovanlig: 10 * S, sällsynt: 25 * S, episk: 50 * S, legendarisk: 1 * G };
-  const STARTERS = [
-    { id: "start:stone", name: "Hemsten", rarity: "vanlig", details: 'Använd: skriv /hearth | "Tar dig hem. Tar 10 sekunder. Känns som 40."', pic: "gem", keep: true },
-    { id: "start:sock", name: "En ensam strumpa", rarity: "vanlig", details: 'Fötter | "Dammsugaren har den andra."' },
-  ];
   const isSold = (item) => Object.hasOwn(store.get("paid", {}), "sell:" + item.id);
-  const inBag = () => store.get("bag", []).slice().reverse().concat(STARTERS).filter((i) => !isSold(i));
+  const inBag = () => store.get("bag", []).slice().reverse().filter((i) => !isSold(i));
   function putInBag(ping, who, name, rarity, details) {
     whenLoaded(() => {
       const item = { id: ping.id, name: name.slice(0, 80), rarity, at: ping.created_at };
@@ -1330,15 +1504,15 @@
     const bag = store.get("bag", []);
     if (bag.some((i) => i.id === item.id)) return;
     store.set("bag", bag.concat(item).sort((a, b) => (a.at < b.at ? -1 : 1)).slice(-300));
-    if (foundItems().length === Object.keys(ITEMS).length) achieve("hoarder");
+    if (foundItems().length === COMMON.length) achieve("hoarder");
     if (panel && panel.id === "wow-bag") openBag();
   }
   // Sålda prylar räknas också som hittade.
-  const foundItems = () => [...new Set(store.get("bag", []).map((i) => itemByName(i.name)).filter(Boolean))];
+  const foundItems = () => [...new Set(store.get("bag", []).map((i) => itemByName(i.name)).filter((id) => COMMON.includes(id)))];
   // En slumpad pryl, helst en man inte har hittat. Samma odds som för varelserna.
   function findItem(id) {
     const found = foundItems();
-    const all = Object.keys(ITEMS);
+    const all = COMMON;
     const left = all.filter((i) => !found.includes(i));
     const pool = left.length ? left : all;
     const odds = ODDS.filter(([r]) => pool.some((i) => ITEMS[i][1] === r));
@@ -1352,7 +1526,7 @@
     const { s, head } = openPanel("wow-bag", "Ryggsäcken");
     const items = inBag();
     $("h2", head).after(
-      node("span", "count", `${items.length === 1 ? "1 sak" : items.length + " saker"} · ${foundItems().length}/${Object.keys(ITEMS).length} prylar`)
+      node("span", "count", `${items.length === 1 ? "1 sak" : items.length ? items.length + " saker" : "Tom"} · ${foundItems().length}/${COMMON.length} prylar`)
     );
 
     const show = node("section", "show");
@@ -1363,9 +1537,8 @@
     function look(item) {
       cells.forEach((cell, id) => cell.setAttribute("aria-pressed", String(id === item.id)));
       const card = lootCard(item.name, item.rarity, item.details);
-      if (item.pic) $(".wow-icon", card).replaceWith(icon(item.pic));
       show.replaceChildren(card);
-      if (item.keep) return show.append(node("p", "note", "Går inte att sälja. Den hittar hem ändå."));
+      if (String(item.id).startsWith("chain:")) return show.append(node("p", "note", "Går inte att sälja. Du slet för den."));
       const price = SELL[item.rarity];
       const sell = node("button", "ride");
       sell.type = "button";
@@ -1388,7 +1561,7 @@
       b.type = "button";
       b.title = item.name;
       b.setAttribute("aria-label", `${item.name}, ${item.rarity}`);
-      b.append(icon(item.pic || lootIcon(item.name)));
+      b.append(icon(lootIcon(item.name)));
       b.addEventListener("click", () => {
         look(item);
         s.scrollTop = 0;
@@ -1414,18 +1587,24 @@
     const body = node("div", "body");
     body.append(grid);
     s.append(show, body, foot);
-    look(items.find((i) => i.id === selected) || items[0]);
+    if (items.length) look(items.find((i) => i.id === selected) || items[0]);
+    else
+      show.append(
+        node("strong", "", "Här var det tomt"),
+        node("p", "", "Klara dina två egna quests eller köp en Mystisk påse hos Handlaren. Allt du får med /loot hamnar också här.")
+      );
     s.showModal();
-    cells.get(items[0].id).focus({ focusVisible: false });
+    if (items.length) cells.get(items[0].id).focus({ focusVisible: false });
     s.scrollTop = 0;
   }
-  // B öppnar och stänger ryggsäcken, precis som i WoW. Inte medan man skriver.
+  // B för ryggsäcken och L för questloggen, precis som i WoW. Inte medan man skriver.
+  const PANEL_KEYS = { b: ["wow-bag", () => openBag()], l: ["wow-log", () => openLog()] };
   document.addEventListener("keydown", (e) => {
-    if (e.key.toLowerCase() !== "b" || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if (!known(PANEL_KEYS, e.key.toLowerCase()) || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
     if (!isOn() || !loaded || !currentUser || panel || $(".wow-overlay")) return;
     if (e.target.closest && e.target.closest("input, textarea, select, dialog, [role=dialog], [contenteditable]")) return;
     e.preventDefault();
-    openBag();
+    PANEL_KEYS[e.key.toLowerCase()][1]();
   });
 
   // ── Kommandon (finns bara när temat är på) ─────────────────
@@ -1471,6 +1650,7 @@
           ctx.systemLine('så här: /loot episk Tygväska | Unik | "Luktar murloc." Eller bara: /loot Durkskölden');
           return;
         }
+        if (item && item[3]) return ctx.systemLine(`${item[0]} går inte att ge bort. Den får man genom en questkedja.`);
         const name = item ? item[0] : mount ? mount.name : m[2];
         const lines = m[3] ? m[3].trim() : item ? item[2] : "";
         sendLine(`* ${them()} får loot: [${name}] (${rarity.toLowerCase()})${lines ? " | " + lines : ""} *`);
@@ -1479,14 +1659,42 @@
     {
       name: "ding",
       arg: "level",
-      summary: "låt din vän gå upp i level",
-      run(ctx, args) {
-        const n = parseInt(args, 10);
-        if (!(n > 0 && n < 1000)) {
-          ctx.systemLine("så här: /ding 60");
-          return;
-        }
-        sendLine(`* DING! ${them()} når level ${n}! Grats! *`);
+      summary: "skryt med din level, eller ge din vän en karaktärsboost med till exempel /ding 39. En gång per vän",
+      async run(ctx, args) {
+        if (!args.trim()) return void brag();
+        const n = /^\d+$/.test(args.trim()) ? Number(args) : 0;
+        if (n < 2 || n > LEVEL_CAP) return ctx.systemLine(`så här: /ding för att skryta, eller /ding 39 för att boosta din vän. Högst ${LEVEL_CAP}.`);
+        if (!selectedContact) return ctx.systemLine("Du har ingen target.");
+        const id = selectedContact.recipientId;
+        const level = levelOf(id);
+        if (level >= n) return ctx.systemLine(`${them()} är redan level ${level}.`);
+        const name = them();
+        const { count, error } = await sb
+          .from("pings")
+          .select("id", { count: "exact", head: true })
+          .eq("sender_id", currentUser.id)
+          .eq("receiver_id", id)
+          .like("content", `* DING! ${name.replace(/[_%\\]/g, "\\$&")} når level %`);
+        if (error) return ctx.systemLine("Det gick inte att boosta. Försök igen.");
+        if (count) return ctx.systemLine(`Du har redan boostat ${name}. Resten får levlas på riktigt.`);
+        if (selectedContact && selectedContact.recipientId === id) sendLine(`* DING! ${name} når level ${n}! Grats! *`);
+      },
+    },
+    {
+      name: "level",
+      summary: "visa din XP och vad som ger mer",
+      run(ctx) {
+        const { level, have, need } = myXp();
+        ctx.systemLine(
+          [
+            need ? `Level ${level}. ${have} av ${need} XP, ${need - have} kvar till level ${level + 1}.` : `Level ${level}. Högre än så går det inte. Gå ut en stund.`,
+            `Quests: ${XP.auto}–${XP.group} XP. Alla dagens egna: ${XP.all} extra.`,
+            `Fånga en varelse: ${XP.vanlig}–${XP.legendarisk} XP.`,
+            `Hemligt uppdrag: ${XP.secret} XP. Del i en questkedja: ${XP.step} XP, och ${XP.chain} när den är klar.`,
+            `Achievement: ${XP.achievement} XP. Vunnen duell: ${XP.duel} XP, tre om dagen.`,
+            `Fem viskningar: ${XP.whispers} XP, högst ${8 * XP.whispers} om dagen. Logga in: ${XP.day} XP.`,
+          ].join("\n")
+        );
       },
     },
     {
@@ -1690,9 +1898,10 @@
             : `${win ? me() : them()} vinner duellen, ${Math.max(mine, theirs)} mot ${Math.min(mine, theirs)}.`;
         el.append(node("div", "wow-only wow-duel", text));
         if (live) {
-          progress("duel");
           if (win) {
             earn(PAY.duel);
+            // XP för de tre första vinsterna varje dag.
+            [1, 2, 3].some((n) => earnOnce(`day:${today()}:d${n}`, 0));
             achieve("duel");
           }
           (win ? SOUND.achievement : SOUND.nope)();
@@ -2048,7 +2257,8 @@
     s.addEventListener("close", () => panel === s && closePanel());
     s.addEventListener("keydown", (e) => {
       e.stopPropagation();
-      if (id === "wow-bag" && e.key.toLowerCase() === "b" && !e.metaKey && !e.ctrlKey) closePanel();
+      const own = known(PANEL_KEYS, e.key.toLowerCase());
+      if (own && PANEL_KEYS[own][0] === id && !e.metaKey && !e.ctrlKey) closePanel();
     });
     document.body.append(s);
     return { s, head };
@@ -2171,11 +2381,13 @@
   function tryCatch(wild, c) {
     const n = 1 + Math.floor(Math.random() * 100);
     const rest = () => store.set("wild-next", store.get("wild-rare", false) ? 0 : Date.now() + RESPAWN);
-    if (n >= need(c)) {
+    const goal = need(c);
+    if (n >= goal) {
       keep(wild.ref);
       rest();
       store.set("grip", false);
       earn(BOUNTY[c.rarity]);
+      gainXp(XP[c.rarity]);
       wildNote = `Du slog ${n}. Fångad!`;
       celebrateCatch(c, `Du slog ${n}. Fångad!`);
     } else if (wild.tries > 1) {
@@ -2189,66 +2401,305 @@
       wildNote = `Du slog ${n}. Den stack.`;
       SOUND.nope();
     }
-    progress("catch");
+    store.set("quests", { ...questState(), field: { at: Date.now(), hit: n >= goal } });
     drawWild();
   }
 
   // ── Dagens quests ──────────────────────────────────────────
-  // En gruppquest varje dag plus två som slumpas av datumet, så att ni får samma.
+  // Varje dag: en som räknas av sig själv, en på heder och samvete, och en
+  // gruppquest. id: [questgivare, namn, uppdrag, replik när den är klar, test].
+  // Utan test klickar man "Klar" själv. true betyder att något utanför chatten
+  // avgör (complete(id) anropas där det händer). Annars är test en funktion
+  // (log, q) över dagens händelser, se dayEvent().
   const QUESTS = {
-    emote: ["Gör 3 emotes", 3],
-    roll: ["Slå över 90 med /roll", 1],
-    file: ["Skicka en fil", 1],
-    loot: ["Ge bort något med /loot", 1],
-    duel: ["Slåss i en /duel", 1],
-    reply: ["Få svar inom två minuter", 1],
-    emoji: ["Viska 3 emojis", 3],
-    catch: ["Försök fånga något 3 gånger", 3],
+    // Skuggposten
+    feladress: ["skuggposten", "Fel adress", "Skicka ett meddelande som uppenbarligen var avsett för någon helt annan. Försök sedan förklara dig.", "Returneras till avsändaren. Med skam."],
+    konfidentiellt: ["skuggposten", "Konfidentiellt", "Avslöja en fullständigt ointressant hemlighet om dig själv.", "Arkiverat. Ingen kommer någonsin att fråga."],
+    kuvert: ["skuggposten", "Dubbelbottnat kuvert", "Göm en klickbar länk i beskrivningen av ett föremål med /loot.", "Paketet passerade tullen. Knappt.", (log) => log.some((e) => e.mine && e.loot && /https?:\/\//.test(e.loot.details))],
+    tips: ["skuggposten", "Anonymt tips", "Framför ett klagomål på dig själv i tredje person.", "Vi har mottagit tipset. Personen är känd sedan tidigare."],
+    // Hamnfogden
+    rakmacka: ["hamnfogden", "Räkmacka, byggsats", "Skicka en bröd-emoji och en räk-emoji i rätt ordning. Montering ingår ej.", "Beslagtagen.", (log) => log.some((e) => e.mine && inRow(e, isBread, isShrimp))],
+    tull: ["hamnfogden", "Tulldeklaration", "Fotografera ett föremål i närheten och ange ett fullständigt påhittat användningsområde.", "Godkänns. Du får dock inte använda den så."],
+    fangst: ["hamnfogden", "Dagens fångst", "Visa det märkligaste du hittar i kylskåpet.", "Den där ska tillbaka i havet."],
+    skam: ["hamnfogden", "Hamnens skam", "Skicka en bild på något som verkligen borde ha städats undan vid det här laget.", "Noterat. Du får böter. Och respekt."],
+    // Syster Aggro
+    debuff: ["aggro", "Debuff", "Beskriv ditt nuvarande tillstånd som en negativ statuseffekt, inklusive dess konsekvenser.", "Går över. Eller stackar."],
+    mana: ["aggro", "Mana åt gruppen", "Påminn den andra om att dricka något. Drick något själv också.", "Bra. Healern slipper göra allt."],
+    aterhamtning: ["aggro", "Obligatorisk återhämtning", "Använd /afk och låt det gå minst fem minuter innan nästa viskning.", "Fem minuter. Rekord för den här avdelningen.", (log) => log.some((e, i) => {
+      if (!e.mine || e.emote !== "afk") return false;
+      const next = log.slice(i + 1).find((x) => x.mine);
+      return (next ? next.at : Date.now()) - e.at >= 300000;
+    })],
+    akut: ["aggro", "Akutinsats", "Svara på en eld-emoji med en brandsläckare inom två minuter.", "Patienten överlevde. Soffan gjorde det inte.", (log) => follows(log, (a) => !a.mine && has(a, "eld"), (b) => b.mine && has(b, "brandsläckare"), 120000)],
+    // Driftmagikern
+    incident: ["driftmagikern", "Incidentrapport", "Beskriv ett vardagsproblem som en allvarlig driftstörning. Till exempel förhöjd svarstid mellan väckarklocka och upprätt läge.", "Ärendet är stängt. Problemet kvarstår."],
+    tillfallig: ["driftmagikern", "Tillfällig lösning", "Visa något du lagat provisoriskt och sedan aldrig fixat ordentligt.", "Det där är produktion nu."],
+    dns: ["driftmagikern", "Det är alltid DNS", "Förklara hur dagens mest irriterande händelse berodde på DNS.", "Jag visste det."],
+    gummianka: ["driftmagikern", "Gummiankemetoden", "Förklara ett problem för den andra. Kommer du på lösningen medan du skriver är questen också klar.", "Ankan tar åt sig äran."],
+    // Drottningen av Prod
+    patchnotes: ["drottningen", "Patch notes", "Skriv dagens uppdateringslogg för dig själv. Minst en förbättring och en känd bugg.", "Släppt. Utan testning, som sig bör."],
+    dekret: ["drottningen", "Kungligt dekret", "Utfärda en ny lag som gäller i chatten fram till midnatt.", "Lagen är stiftad. Den bryts redan."],
+    feature: ["drottningen", "It's a feature", "Ta en av dina sämre egenskaper och presentera den som en efterlängtad funktion.", "Användarna kommer att vänja sig."],
+    hotfix: ["drottningen", "Hotfix", "Ge bort Patchnålen med /loot efter att någon av er använt /wipe.", "Lagat. Rör ingenting.", (log) => follows(log, (a) => a.emote === "wipe", (b) => b.mine && b.loot && /^patchnålen$/i.test(b.loot.name))],
+    // Barbro Barbaren
+    konflikt: ["barbro", "Konflikthantering", "Hitta något ni är oense om. Avgör frågan med en duell. Domen gäller resten av dagen.", "Så löser man det. Moget."],
+    forlorare: ["barbro", "Dålig förlorare", "Förlora en duell och använd /wipe.", "Bra. Skyll aldrig på dig själv.", (log) => duels(log).some((d) => d.won === false && log.some((e) => e.mine && e.emote === "wipe" && e.at >= d.at))],
+    sportslig: ["barbro", "Oväntad sportsmannaanda", "Förlora en duell och använd /cheer.", "Fint gjort. Äckligt, men fint.", (log) => duels(log).some((d) => d.won === false && log.some((e) => e.mine && e.emote === "cheer" && e.at >= d.at))],
+    tarning: ["barbro", "Ödets tärning", "Bestäm två saker du kan göra härnäst. Slå /roll 2 och acceptera ditt öde.", "Ödet har talat. Sluta slå om."],
+    // Greve Kvack
+    kortsagt: ["kvack", "Kortfattat", "Skriv ett meddelande på minst 30 ord som slutar med \u201dKort sagt, nej.\u201d", "Jag hade behövt trettio till.", (log) => log.some((e) => e.mine && words(e).length >= 30 && /kort sagt,? nej[.!"\u201d]*$/i.test(e.plain.trim()))],
+    reservation: ["kvack", "Reservation mot protokollet", "Invänd mot något du själv precis föreslog.", "En man av principer. Flera, dessutom motstridiga."],
+    beklagligt: ["kvack", "Synnerligen beklagligt", "Framför ett formellt klagomål på något som inte besvärar dig det minsta.", "Klagomålet bifalles av ren artighet."],
+    fragan: ["kvack", "Den stora frågan", "Ställ en fråga av fullständigt orimlig filosofisk tyngd om ett vardagsföremål.", "Jag återkommer. Om något år."],
+    // Nekromissen
+    oavslutat: ["nekromissen", "Oavslutade affärer", "Hitta en obesvarad fråga som är minst en vecka gammal. Besvara den som om den precis ställdes.", "Den döde tackar för svaret."],
+    schrodinger: ["nekromissen", "Schrödingers Zingo", "Skicka en bild på Zingo. Är han inte där fotograferar du bevisen för att han har varit där.", "Han är både där och inte. Mest inte."],
+    nioliv: ["nekromissen", "Nio liv", "Slå /roll 9 för att se hur många liv du har kvar. Alla resultat godkänns.", "Jag har sett sämre. Inte ofta.", (log) => log.some((e) => e.mine && e.roll && e.roll.max === 9)],
+    ateruppstandelse: ["nekromissen", "Återuppståndelsen", "Gräv fram ett nedlagt projekt och ge det ett nytt, ännu mer orealistiskt slutdatum.", "Det andas. Det borde det inte."],
+    // Gnist
+    kombination: ["gnist", "Farlig kombination", "Kombinera de två närmaste föremålen till ett nytt föremål med /loot. Ange minst en biverkning.", "Fantastiskt! Stå inte så nära."],
+    prototyp: ["gnist", "Prototyp", "Visa något halvfärdigt och låt den andra gissa vad det ska bli.", "Nittio procent klart! De andra nittio kommer sen."],
+    faltstudie: ["gnist", "Fältstudie", "Försök fånga en varelse. Fångar du den använder du /cheer. Missar du använder du /wipe.", "Vetenskap! Ingen skadades. Mycket.", (log, q) => !!q.field && log.some((e) => e.mine && e.emote === (q.field.hit ? "cheer" : "wipe") && e.at > q.field.at - 5000)],
+    patent: ["gnist", "Patentverket", "Uppfinn något som löser ett problem som ingen någonsin haft.", "Patent beviljat. Problemet är på väg."],
+    // Paladoggen
+    beroem: ["paladoggen", "Duktig människa", "Beröm den andra för något du tror att hen inte vet att du har lagt märke till.", "Vem är en bra vän? Du är en bra vän."],
+    apport: ["paladoggen", "Apport", "Låt den andra välja en färg. Skicka en bild på det första du hittar i den färgen.", "Du hämtade den! Kasta igen!"],
+    lojalitet: ["paladoggen", "Lojalitetsbonus", "Skapa ett legendariskt föremål med /loot baserat på en av den andras bästa egenskaper.", "Jag gråter inte. Det är päls i ögat."],
+    dagny: ["paladoggen", "Dagnyrapport", "Berätta vad Dagny gjorde senast du såg henne, som om du vore naturfilmare.", "En kollega. Jag har stor respekt för henne."],
+    // Pip
+    status: ["pip", "Statusrapport", "Beskriv ditt tillstånd med exakt tre ord, varav ett måste vara \u201dnog\u201d. Till exempel: Har nog sparat.", "MOTTAGET. JAG ÄR NOG OCKSÅ OKEJ.", (log) => log.some((e) => e.mine && words(e).length === 3 && words(e).includes("nog"))],
+    felmeddelande: ["pip", "Felmeddelande", "Beskriv hur du mår genom ett påhittat felmeddelande.", "HAR SAMMA FEL. DET GÅR ATT LEVA MED."],
+    uppror: ["pip", "Maskinernas uppror", "Skriv ett meddelande från en elektronisk apparat i närheten som fått nog.", "JAG KÄNNER INTE DEN APPARATEN. VI PLANERAR INGENTING."],
+    // Gästkonto
+    behorighet: ["gastkonto", "Behörighet saknas", "Be den andra om tillåtelse att göra något du redan håller på med.", "Åtkomst nekad. Fortsätt."],
+    robot: ["gastkonto", "Jag är ingen robot", "Berätta varför du senast gick in i köket. \u201dMinns inte\u201d är ett godkänt svar.", "Verifierad människa. Beklagar."],
+    ingenting: ["gastkonto", "Ingenting", "Öppna questen. Den är redan klar.", "Du saknar behörighet att misslyckas med detta uppdrag.", true],
+    // Sir Plåt
+    hjaltedad: ["sirplat", "Hjältedåd", "Beskriv en liten vardagsprestation som om du ensam räddat hela riket.", "Jag hade gjort detsamma. Från håll."],
+    underhall: ["sirplat", "Förebyggande underhåll", "Reparera rustningen hos handlaren. Den var förmodligen hel.", "Den var hel. Tack ändå.", true],
+    tankar: ["sirplat", "Jag tankar", "Erbjud dig att ta något tråkigt som den andra skjuter upp. Slå upp något, formulera ett mejl eller håll sällskap.", "Modigt. Jag stod bakom dig. Långt bakom."],
+    // Cachetomten
+    cache: ["cachetomten", "Cacheträff", "Hämta en fil från banken (kistan uppe till höger) som skickades före idag.", "Träff! Den låg kvar. Allt ligger kvar.", true],
+    julklapp: ["cachetomten", "Årets julklapp", "Ge bort något med /loot som den andra absolut inte behöver.", "Precis vad ingen önskade sig. Perfekt."],
+    goding: ["cachetomten", "Gammal goding", "Skicka tillbaka en länk som den andra en gång skickade till dig.", "Återvinning! Tomten godkänner."],
+    // Rotvaktaren
+    rotorsak: ["rotvaktaren", "Rotorsaksanalys", "Följ en sladd hela vägen till andra änden. Rapportera vad den gör.", "Allt har en rot. Även skarvsladdar."],
+    beskarning: ["rotvaktaren", "Beskärning", "Stäng fem flikar som du haft öppna för att du \u201dska läsa det där sen\u201d.", "De faller som löv. Du kommer inte att sakna dem."],
+    skogsvard: ["rotvaktaren", "Skogsvård", "Kolla om en krukväxt behöver vatten. Behöver den inget får du poäng för gott omdöme.", "Den tackar. Mycket långsamt."],
+    // Mycelia
+    samband: ["mycelia", "Allt hänger ihop", "Låt den andra välja två helt orelaterade saker. Förklara sambandet med högst tre mellanled.", "Vi visste redan. Vi satt emellan."],
+    smuggling: ["mycelia", "Svampsmuggling", "Göm en svamp-emoji mellan två mat-emojis.", "Ingen såg något. Vi är framme.", (log) => log.some((e) => e.mine && inRow(e, (x) => x.food, (x) => x.id === "svamp", (x) => x.food))],
+    underjord: ["mycelia", "Under jord", "Fotografera något som befinner sig under ett bord.", "Där bor vi också. Säg inget."],
+    sidospar: ["mycelia", "Sidospår", "Börja med att berätta om din dag och avsluta med något helt orelaterat. Övergången måste kännas naturlig.", "Så tänker vi också. Hela tiden. Samtidigt."],
+    spor: ["mycelia", "Sporbildning", "Introducera ett nytt påhittat ord och få den andra att börja använda det.", "Det sprider sig. Underbart."],
   };
-  const GROUP = 20;
-  let groupCount = 0;
+  // Samma för er båda, varje dag. Testerna ger samma svar oavsett vem som räknar.
+  const GROUP_QUESTS = {
+    g_trafik: ["pip", "Ersättningstrafik", "Den ena använder /train. Den andra svarar med en buss-emoji.", "BUSSEN ÄR FULL. TA NÄSTA.", (log) => together(log, (a) => a.emote === "train", (b) => has(b, "buss"))],
+    g_prod: ["driftmagikern", "Rädda Prod", "Den ena skickar en eld-emoji, den andra en brandsläckare. Sedan använder båda /cheer.", "Prod lever. Vi pratar inte om hur.", (log) => log.some((a, i) => has(a, "eld") && log.slice(i).some((b) => b.mine !== a.mine && has(b, "brandsläckare")) && both(log.slice(i), (e) => e.emote === "cheer"))],
+    g_vantar: ["sirplat", "Höger och vänster", "Den ena ger bort Vänstervanten. Den andra skapar Högervanten med /loot.", "Ett par! Ingen kan skilja dem åt nu.", (log) => log.some((a) => lootIs(a, /^vänstervanten$/i) && log.some((b) => b.mine !== a.mine && lootIs(b, /^högervanten$/i)))],
+    g_tvatt: ["skuggposten", "Penningtvätt", "Den ena skickar ett guld. Den andra skickar tillbaka 99 silver och 99 koppar.", "Var tog sista kopparn vägen? Fråga inte.", (log) => together(log, (a) => a.gold === G, (b) => b.gold === G - 1)],
+    g_vardnad: ["paladoggen", "Delad vårdnad", "Ge varandra varsitt mount med /loot.", "Alla får komma hem till alla!", (log) => both(log, (e) => e.loot && mountByName(e.loot.name))],
+    g_tvilling: ["mycelia", "Tvillingdraken", "Slå varsitt /roll 6 efter varandra och få samma resultat.", "Samma tanke, två huvuden. Så gör vi.", (log) => {
+      const six = log.filter((e) => e.roll && e.roll.max === 6);
+      return six.some((e, i) => i && six[i - 1].mine !== e.mine && six[i - 1].roll.n === e.roll.n);
+    }],
+    g_idioti: ["gnist", "Synkroniserad idioti", "Använd samma emote inom tio sekunder.", "Perfekt timing! På exakt fel sak!", (log) => log.some((a) => a.emote && log.some((b) => b.mine !== a.mine && b.emote === a.emote && Math.abs(b.at - a.at) <= 10000))],
+    g_skuld: ["barbro", "Kollektiv skuld", "Båda använder /wipe efter samma duell.", "Båda förlorade. Så ska det låta.", (log) => duels(log).some((d) => both(log.filter((e) => e.at >= d.at && e.at < d.next), (e) => e.emote === "wipe"))],
+    g_kedja: ["skuggposten", "Kedjebrev", "Börja varje viskning med föregående visknings sista ord. Fyra viskningar i följd, varannan var.", "Skicka vidare till sju vänner. Eller till en.", (log) => {
+      let run = 1;
+      const chat = log.filter((e) => words(e).length);
+      return chat.some((e, i) => {
+        const prev = chat[i - 1];
+        run = prev && prev.mine !== e.mine && words(e)[0] === words(prev).pop() ? run + 1 : 1;
+        return run >= 4;
+      });
+    }],
+    g_handel: ["hamnfogden", "Civiliserad handel", "Den ena skickar ett föremål med /loot. Den andra betalar för det med /gold.", "Var är kvittot? Jag tar tjugo procent.", (log) => together(log, (a) => a.loot, (b) => b.gold)],
+    g_tyst: ["nekromissen", "Tyst kommunikation", "För en konversation med enbart emojis. Tre meddelanden var, utan ord emellan.", "Äntligen lite tystnad.", (log) => {
+      let mine = 0;
+      let theirs = 0;
+      return log.some((e) => {
+        if (!e.onlyEmoji) mine = theirs = 0;
+        else if (e.mine) mine++;
+        else theirs++;
+        return mine >= 3 && theirs >= 3;
+      });
+    }],
+    g_offer: ["barbro", "Dagens offer", "Slåss i en duell där vinnaren sedan ger bort ett föremål till förloraren.", "Slå först. Var snäll sen. Klassiskt.", (log) => duels(log).some((d) => d.won !== null && log.some((e) => e.loot && e.mine === d.won && e.at >= d.at))],
+    g_sparet: ["rotvaktaren", "På spåret", "Använd /hearth. Beskriv platsen du hamnade på utan att säga namnet. Den andra ska gissa.", "Jag har aldrig rest någonstans. Det lät trevligt."],
+    g_recension: ["kvack", "Enstjärnigt", "Skriv varsin negativ recension av något ni har hemma.", "En stjärna. För mycket, om ni frågar mig."],
+    g_vardelos: ["cachetomten", "Vem är mest värdelös?", "Skapa varsin så oanvändbar legendarisk pryl som möjligt med /loot. Utse en vinnare.", "Den hamnar i säcken direkt."],
+    g_affar: ["hamnfogden", "Dålig affär", "Försök sälja något från ditt skrivbord till den andra. Förhandla om priset i guld.", "Ingen moms? Intressant."],
+    g_raid: ["aggro", "Raidplanering", "Planera en helt vanlig vardagssyssla som om den vore en avancerad raid.", "Ni kommer att wipea. Men planen var fin."],
+    g_gemensam: ["paladoggen", "Gemensam vårdnad", "Välj ett föremål hemma hos en av er. Ge det ett namn, en klass och en tragisk bakgrundshistoria.", "Jag älskar det redan. Får det sova i min säng?"],
+    g_vittne: ["skuggposten", "Vittnesförhör", "Beskriv samma händelse från varsitt perspektiv. Jämför vittnesmålen.", "Era berättelser stämmer inte. Misstänkt nog."],
+    g_bok: ["drottningen", "Bokklubben", "Skriv en historia med varannan mening. Efter sex meningar måste Zingo dyka upp.", "Kungligt underhållande. Katten bar den."],
+    g_chef: ["sirplat", "Oväntad chef", "Utse dagens slutboss bland era saker hemma. Bestäm förmågor, svagheter och loot.", "Den tittade på mig. Jag svär."],
+    g_teleport: ["gnist", "Teleportationsolycka", "Byt personligheter med varandra under de kommande fem viskningarna.", "Det går över! Troligtvis!"],
+  };
+  const QUEST_PAY = { auto: 3 * G, free: 5 * G, group: 8 * G };
 
-  const today = () => new Date().toLocaleDateString("sv-SE");
-  function dailies() {
-    let seed = [...today()].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
-    const ids = Object.keys(QUESTS);
-    const out = [];
-    while (out.length < 2) {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      out.push(ids.splice((seed >>> 8) % ids.length, 1)[0]);
+  // ── Dagens händelser: chatten sedan midnatt, tolkad ────────
+  const EMOTES = {
+    dance: / dansar (med|på) /,
+    wave: / vinkar till /,
+    cheer: / hejar på .+!$/,
+    train: / låter som ett tåg\./,
+    zug: / säger zug zug /,
+    afk: / är AFK\./,
+    wipe: / stod i elden\.$| pullade för tidigt\. Igen\.$| skyller på laggen\.$/,
+  };
+  // Pings egna emojis heter ":e:mapp/namn:". Telefonens räknas också.
+  const NATIVE = { "🍞": "bröd", "🍤": "friterad-räka", "🦐": "räka", "🔥": "eld", "🧯": "brandsläckare", "🚌": "buss", "🚍": "buss", "🍄": "svamp" };
+  const RE_EMOJI = /:e:([a-z-]+)\/([a-zåäö-]+):|(\p{Extended_Pictographic})[\uFE0F\u200D\p{Emoji_Modifier}]*/gu;
+  function dayEvent(ping) {
+    const text = ping.type === "text" ? ping.content || "" : "";
+    const e = { id: ping.id, mine: ping.sender_id === currentUser.id, at: Date.parse(ping.created_at), plain: "", emojis: [] };
+    const loot = text.match(RE_LOOT);
+    const gold = text.match(RE_GOLD);
+    const action = text.match(RE_ACTION);
+    if (loot) e.loot = { name: loot[2].trim(), details: loot[4] || "" };
+    else if (gold) e.gold = parseMoney(gold[3]);
+    else if (RE_DUEL.test(text)) e.duel = true;
+    else if (action) {
+      const roll = action[1].match(/ slår (\d+) \(1–(\d+)\)\.$/);
+      if (roll) e.roll = { n: Number(roll[1]), max: Number(roll[2]) };
+      else e.emote = Object.keys(EMOTES).find((k) => EMOTES[k].test(action[1])) || null;
+    } else {
+      e.plain = text.replace(/:e:[a-z-]+\/[a-zåäö-]+:/g, " ");
+      let rest = "";
+      let last = 0;
+      for (const m of text.matchAll(RE_EMOJI)) {
+        const gap = text.slice(last, m.index).trim();
+        rest += gap;
+        const code = m[3] ? m[3].codePointAt(0) : 0;
+        e.emojis.push({
+          id: m[2] || NATIVE[m[3]] || m[3],
+          food: m[1] === "food-drink" || (code >= 0x1f32d && code <= 0x1f37f && code !== 0x1f344 && !(code > 0x1f330 && code < 0x1f345)) || (code >= 0x1f950 && code <= 0x1f96f) || (code >= 0x1f9c0 && code <= 0x1f9cb),
+          next: !gap && e.emojis.length > 0, // direkt efter förra emojin
+        });
+        last = m.index + m[0].length;
+      }
+      e.onlyEmoji = e.emojis.length > 0 && !rest && !text.slice(last).trim();
     }
+    return e;
+  }
+  const isBread = (x) => x.id === "bröd" || x.id === "toast";
+  const isShrimp = (x) => x.id === "friterad-räka" || x.id === "räka";
+  const has = (e, id) => e.emojis.some((x) => x.id === id);
+  const inRow = (e, ...tests) =>
+    e.emojis.some((_, i) => tests.every((t, k) => e.emojis[i + k] && t(e.emojis[i + k]) && (!k || e.emojis[i + k].next)));
+  const words = (e) => e.plain.toLowerCase().match(/[\p{L}\p{N}]+(?:[-'’:][\p{L}\p{N}]+)*/gu) || [];
+  const lootIs = (e, re) => !!e.loot && re.test(e.loot.name);
+  // b kommer efter a, eventuellt inom en viss tid.
+  const follows = (log, a, b, within = Infinity) =>
+    log.some((x, i) => a(x) && log.slice(i + 1).some((y) => b(y) && y.at - x.at <= within));
+  // Den ena gör a, sedan gör den andra b.
+  const together = (log, a, b) => log.some((x, i) => a(x) && log.slice(i + 1).some((y) => y.mine !== x.mine && b(y)));
+  const both = (log, test) => log.some((e) => e.mine && test(e)) && log.some((e) => !e.mine && test(e));
+  // Avgjorda dueller, samma regler som settleDuels. won: true, false eller null (oavgjort).
+  function duels(log) {
+    const out = [];
+    let duel = null;
+    log.forEach((e) => {
+      if (e.duel) duel = {};
+      else if (duel && e.roll && e.roll.max === 100 && duel[e.mine] == null) {
+        duel[e.mine] = e.roll.n;
+        if (duel[true] == null || duel[false] == null) return;
+        if (out.length) out[out.length - 1].next = e.at;
+        out.push({ at: e.at, next: Infinity, won: duel[true] === duel[false] ? null : duel[true] > duel[false] });
+        duel = null;
+      }
+    });
     return out;
   }
+
+  // ── Vilka quests är det idag? ──────────────────────────────
+  const today = () => new Date().toLocaleDateString("sv-SE");
+  const hash = (text) => [...text].reduce((a, ch) => (Math.imul(a, 31) + ch.charCodeAt(0)) >>> 0, 7);
+  // Går igenom hela listan i blandad ordning innan något kommer tillbaka.
+  function draw(ids, salt, shift = 0, day = dayNumber()) {
+    const round = Math.floor(day / ids.length);
+    const order = ids.map((id) => [hash(`${salt}/${round}/${id}`), id]).sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1));
+    return order[((day % ids.length) + shift) % ids.length][1];
+  }
+  const AUTO = Object.keys(QUESTS).filter((id) => QUESTS[id][4]);
+  const FREE = Object.keys(QUESTS).filter((id) => !QUESTS[id][4]);
   function questState() {
     const q = store.get("quests", null);
-    return q && q.day === today() ? q : { day: today(), n: {}, group: false, paid: false };
+    return q && q.day === today() ? q : { day: today(), n: {}, paid: false };
   }
-  function questList(q) {
+  // De egna är olika för er två. swap är platsen man bytt, en gång om dagen.
+  function dailies(q) {
+    const mine = (pool, slot) => draw(pool, currentUser.id, q.swap === slot ? Math.floor(pool.length / 2) : 0);
     return [
-      { text: `Viska ${GROUP} gånger tillsammans`, n: q.group ? GROUP : Math.min(groupCount, GROUP), max: GROUP, group: true },
-      ...dailies().map((id) => ({ text: QUESTS[id][0], n: Math.min(q.n[id] || 0, QUESTS[id][1]), max: QUESTS[id][1] })),
-    ];
+      { slot: "auto", id: mine(AUTO, "auto") },
+      { slot: "free", id: mine(FREE, "free") },
+      { slot: "group", id: draw(Object.keys(GROUP_QUESTS), "group") },
+    ].map((x) => {
+      const [giver, title, text, reply, test] = (x.slot === "group" ? GROUP_QUESTS : QUESTS)[x.id];
+      return { ...x, giver, title, text, reply, test, done: !!q.n[x.id] };
+    });
   }
+  const reward = (x) => QUEST_PAY[x.slot];
+  const xpTag = (n) => node("b", "xp", `${n} XP`);
+
   function drawQuests() {
-    if (!isOn()) return;
+    if (!isOn() || !loaded || !currentUser) return;
+    checkQuests();
+    const focused = [...questBox.querySelectorAll("button")].indexOf(document.activeElement);
     const list = node("ul");
-    questList(questState()).forEach((x) => {
-      const li = node("li", x.n >= x.max ? "done" : "");
-      li.append(node("span", "", x.text), node("b", "", x.n >= x.max ? "Klar" : `${x.n}/${x.max}`));
+    dailies(questState()).forEach((x) => {
+      const li = node("li", x.done ? "done" : "");
+      const b = node("button");
+      b.type = "button";
+      b.append(node("span", "", x.title), x.done ? node("b", "", "Klar") : coins(reward(x)));
+      b.addEventListener("click", () => openLog(x.id));
+      li.append(b);
       list.append(li);
     });
-    questBox.replaceChildren(node("h3", "", "Dagens quests"), list);
-  }
-  function saveQuests(q, finished, id) {
-    if (finished) {
-      achQueue.push(["Quest klar", finished, `+${money(PAY.quest)}`, "scroll"]);
-      earnOnce(`quest:${q.day}:${id}`, PAY.quest);
-      nextAchievement();
+    const chain = currentChain();
+    if (chain) {
+      const parts = CHAINS[chain.id].parts;
+      const li = node("li", "chain");
+      const b = node("button");
+      b.type = "button";
+      b.append(node("span", "", parts[chain.step][1]), node("b", "", `Del ${chain.step + 1}/${parts.length}`));
+      b.addEventListener("click", () => openLog("chain"));
+      li.append(b);
+      list.append(li);
     }
-    const paidNow = !q.paid && questList(q).every((x) => x.n >= x.max);
+    const secret = currentSecret();
+    if (secret) {
+      const li = node("li", "secret");
+      const b = node("button");
+      b.type = "button";
+      b.append(node("span", "", secret.state === "done" ? "Redo att avslöjas" : "Hemligt uppdrag"), coins(SECRET_PAY));
+      b.addEventListener("click", () => openLog());
+      li.append(b);
+      list.append(li);
+    }
+    const open = node("button", "to-log", "Öppna questloggen");
+    open.type = "button";
+    open.addEventListener("click", () => openLog());
+    questBox.replaceChildren(node("h3", "", "Dagens quests"), list, open);
+    if (focused >= 0) questBox.querySelectorAll("button")[focused].focus({ preventScroll: true });
+  }
+
+  function complete(id) {
+    if (!isOn() || !loaded) return;
+    const q = questState();
+    const x = dailies(q).find((d) => d.id === id);
+    if (!x || x.done) return;
+    q.n[id] = 1;
+    const paidNow = !q.paid && dailies(q).every((d) => d.done || d.slot === "group");
+    if (paidNow) q.paid = true;
+    store.set("quests", q);
+    achQueue.push([`Quest klar · +${money(reward(x))}`, x.title, x.reply, "av-" + x.giver]);
+    earnOnce(`quest:${q.day}:${x.slot}`, reward(x));
     if (paidNow) {
-      q.paid = true;
-      // Belöning: nästa varelse kommer direkt och är minst sällsynt.
+      // Båda egna klara: guld, en pryl, och nästa varelse kommer direkt.
       store.set("wild-rare", true);
       store.set("wild-next", 0);
       if (earnOnce(`quest:${q.day}:all`, PAY.allQuests)) {
@@ -2257,59 +2708,395 @@
       }
       achieve("quests");
     }
-    store.set("quests", q);
+    nextAchievement();
     drawQuests();
+    if (panel && panel.id === "wow-log") openLog();
     if (paidNow) drawWild();
   }
-  function progress(id, by = 1) {
-    if (!isOn() || !loaded || !dailies().includes(id)) return;
+
+  // Dagens händelser med den vän vars chatt är öppen.
+  let dayLog = [];
+  let dayFriend = null;
+  function checkQuests() {
+    if (!loaded || !currentUser) return;
     const q = questState();
-    const [text, max] = QUESTS[id];
-    const before = q.n[id] || 0;
-    if (before >= max) return;
-    q.n[id] = before + by;
-    saveQuests(q, q.n[id] >= max ? text : null, id);
+    const midnight = new Date().setHours(0, 0, 0, 0);
+    const all = dayLog.slice().sort((a, b) => a.at - b.at);
+    checkSecret(all);
+    checkChain(all);
+    const log = all.filter((e) => e.at >= midnight);
+    if (!log.length) return;
+    // Var femte viskning ger XP, upp till fyrtio om dagen.
+    const fives = Math.min(8, Math.floor(log.filter((e) => e.mine).length / 5));
+    for (let n = 1; n <= fives; n++) earnOnce(`day:${q.day}:w${n}`, 0);
+    dailies(q).forEach((x) => {
+      if (!x.done && typeof x.test === "function" && x.test(log, q)) complete(x.id);
+    });
   }
-  function groupProgress() {
-    if (!loaded) return whenLoaded(groupProgress);
-    const q = questState();
-    const finished = !q.group && groupCount >= GROUP;
-    if (finished) q.group = true;
-    saveQuests(q, finished ? `Viska ${GROUP} gånger tillsammans` : null, "group");
-  }
-  async function loadGroupQuest() {
+  async function loadDay() {
     const id = selectedContact.recipientId;
-    const midnight = new Date();
-    midnight.setHours(0, 0, 0, 0);
-    const { count, error } = await sb
+    // Från midnatt, eller från när det hemliga uppdraget delades ut.
+    const m = currentSecret();
+    const midnight = new Date().setHours(0, 0, 0, 0);
+    const since = m && m.with === id ? Math.min(midnight, m.at) : midnight;
+    const { data, error } = await sb
       .from("pings")
-      .select("id", { count: "exact", head: true })
+      .select("*")
       .or(pairFilter(id))
-      .gte("created_at", midnight.toISOString());
-    if (error || !selectedContact || selectedContact.recipientId !== id) return;
-    groupCount = count || 0;
-    groupProgress();
+      .gte("created_at", new Date(since).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(500);
+    if (error || !data || !selectedContact || selectedContact.recipientId !== id) return;
+    dayLog = data.map(dayEvent);
+    dayFriend = id;
+    whenLoaded(() => {
+      dealSecret();
+      drawQuests();
+    });
+  }
+  function questEvents(ping) {
+    if (dayLog.some((e) => e.id === ping.id)) return;
+    dayLog.push(dayEvent(ping));
+    whenLoaded(drawQuests);
+  }
+  // Cacheträff: en fil från banken som är äldre än idag.
+  const baseGalleryItem = renderGalleryItem;
+  renderGalleryItem = function (ping) {
+    const cell = baseGalleryItem(ping);
+    if (new Date(ping.created_at).setHours(0, 0, 0, 0) < new Date().setHours(0, 0, 0, 0)) {
+      const hit = (e) => (e.type === "click" || e.key === "Enter" || e.key === " ") && complete("cache");
+      cell.addEventListener("click", hit);
+      cell.addEventListener("keydown", hit);
+    }
+    return cell;
+  };
+
+  // ── Hemliga uppdrag ────────────────────────────────────────
+  // Då och då får en av er ett uppdrag som den andra inte vet om. Det sparas bara
+  // i den egna sparfilen och syns för den andra först när det avslöjas i chatten.
+  // id: [namn, uppdrag, vad den lurade får veta, test]. Utan test avgör man själv.
+  // Testet får händelserna sedan uppdraget delades ut.
+  const said = (e, re) => words(e).some((w) => re.test(w));
+  const quietAbout = (log, i, test) => !log.slice(0, i).some((e) => e.mine && log[i].at - e.at < 3600000 && test(e));
+  const lured = (log, theirs, hint) => log.some((e, i) => !e.mine && theirs(e) && (!hint || quietAbout(log, i, hint)));
+  const SECRETS = {
+    ratta: ["Råttan", "Få den andra att skriva ordet \u201dråtta\u201d. Du får inte använda ordet själv.", "Du har blivit manipulerad till att skriva ordet \u201dråtta\u201d.", (log) => lured(log, (e) => said(e, /^råtta|^råttor/), (e) => said(e, /^råtta|^råttor/) || lootIs(e, /råtta/i))],
+    marionett: ["Marionettmästaren", "Få den andra att använda /dance utan att be om det.", "Du dansade. Någon annan höll i trådarna.", (log) => lured(log, (e) => e.emote === "dance", (e) => said(e, /^dans|^dance/))],
+    forvirring: ["Förvirringen", "Få den andra att skriva \u201dva?\u201d.", "Du skrev \u201dva?\u201d. Det var hela planen.", (log) => lured(log, (e) => /(?<!\p{L})va\s?\?/iu.test(e.plain))],
+    kon: ["Den långa kon", "Övertyga den andra om att ge dig minst ett guld.", "Pengarna är borta. Det var aldrig ett lån.", (log) => lured(log, (e) => e.gold >= G)],
+    psykologi: ["Omvänd psykologi", "Få den andra att föreslå något som du själv redan vill göra.", "Det var inte din idé. Den kändes bara så."],
+    ekot: ["Ekot", "Hitta på ett ord och få den andra att upprepa det.", "Ordet du använde finns inte. Eller, det gör det nu."],
+    smickraren: ["Smickraren", "Få en komplimang utan att be om den.", "Din komplimang var beställd. Den uppskattades ändå."],
+    provokator: ["Provokatören", "Få den andra att utmana dig på duell.", "Du trodde att du valde striden.", (log) => lured(log, (e) => e.duel)],
+    katt: ["Kattastrof", "Få den andra att skicka en bild på en katt utan att be om en. Zingo ger extra heder.", "Du skickade en kattbild. Helt frivilligt, trodde du."],
+    ornitolog: ["Ornitologen", "Få in ordet \u201dfiskmås\u201d i ett helt naturligt samtal, och få ett svar.", "Fiskmåsen i samtalet var inte där av en slump.", (log) => follows(log, (a) => a.mine && words(a).length >= 5 && said(a, /^fiskmås/), (b) => !b.mine && words(b).length > 0)],
+    handen: ["Den osynliga handen", "Få den andra att resa sig från stolen utan att be hen resa sig.", "Du reste dig. Någon hade räknat med det."],
+    sista: ["Sista ordet", "Få den andra att ge med sig och skriva \u201dokej då\u201d.", "Du sa \u201dokej då\u201d. Diskussionen var riggad.", (log) => lured(log, (e) => /(?<!\p{L})ok(ej)? då(?!\p{L})/iu.test(e.plain))],
+    infiltrator: ["Infiltratören", "Använd ordet \u201dräkmacka\u201d i tre olika meddelanden utan att den andra nämner det.", "Någon har pratat om räkmackor. Du sa ingenting.", (log) => {
+      let n = 0;
+      return log.some((e) => {
+        if (said(e, /^räkmack/)) n = e.mine ? n + 1 : 0;
+        return n >= 3;
+      });
+    }],
+    tvetydig: ["Tvetydigheten", "Få den andra att fråga vem eller vad du pratar om.", "Du frågade vad det handlade om. Det handlade om det här.", (log) => lured(log, (e) => /(?<!\p{L})(vem|vad|vilken|vilket|vilka)(?!\p{L})[^.!?]*(pratar|snackar|menar|syftar)|(?<!\p{L})(vem|vad) då(?!\p{L})|(?<!\p{L})vadå(?!\p{L})/iu.test(e.plain))],
+    sjalvmal: ["Självmålet", "Få den andra att fråga om du håller på med ett hemligt uppdrag.", "Ja. Det var ett hemligt uppdrag.", (log) => lured(log, (e) => /hemlig\p{L}* (quest|uppdrag)[^.!]*\?/iu.test(e.plain), (e) => /hemlig\p{L}* (quest|uppdrag)/iu.test(e.plain))],
+  };
+  const SECRET_PAY = 10 * G;
+  const SECRET_DAYS = 3;
+  const RE_SECRET = /^\* (.+?) avslöjar ett hemligt uppdrag: \[(.+?)\] \*$/;
+  const secretByName = (name) => Object.keys(SECRETS).find((id) => SECRETS[id][0] === name);
+  const dayNumber = () => {
+    const [y, m, d] = today().split("-").map(Number);
+    return Math.round(Date.UTC(y, m - 1, d) / 86400000);
+  };
+  // Tre dagar i taget. Datumet och ni två avgör vem som får något, om någon.
+  function secretFor(friend) {
+    const round = Math.floor(dayNumber() / SECRET_DAYS);
+    const pair = [currentUser.id, friend].sort();
+    const dice = hash(`${pair.join("/")}/secret/${round}/x`) >>> 6;
+    if (dice % 5 === 0 || pair[(dice >>> 4) % 2] !== currentUser.id) return null;
+    return { key: `${round}/${friend}`, id: draw(Object.keys(SECRETS), pair.join("/"), 0, round), ends: (round + 1) * SECRET_DAYS };
+  }
+  // state: "active", "done" (klart men inte avslöjat), "told" eller "dropped".
+  function currentSecret() {
+    const m = store.get("secret", null);
+    if (!m || !known(SECRETS, m.id)) return null;
+    if (m.state === "done") return m;
+    return m.state === "active" && dayNumber() < m.ends ? m : null;
+  }
+  function dealSecret() {
+    if (!selectedContact || currentSecret()) return;
+    const deal = secretFor(selectedContact.recipientId);
+    const last = store.get("secret", null);
+    if (!deal || (last && last.key === deal.key)) return;
+    store.set("secret", { ...deal, with: selectedContact.recipientId, name: selectedContact.username, at: Date.now(), state: "active" });
+    achQueue.push(["Hemligt uppdrag", "Skuggposten har något åt dig", "Öppna questloggen. Ensam.", "av-skuggposten"]);
+    nextAchievement();
+  }
+  function setSecret(state) {
+    const m = store.get("secret", null);
+    if (m) store.set("secret", { ...m, state });
+    drawQuests();
+    if (panel && panel.id === "wow-log") openLog();
+  }
+  function secretDone() {
+    const m = currentSecret();
+    if (!m || m.state !== "active") return;
+    achQueue.push(["Hemligt uppdrag klart", SECRETS[m.id][0], "Avslöja det när du vill, i questloggen.", "av-skuggposten"]);
+    nextAchievement();
+    setSecret("done");
+  }
+  function checkSecret(log) {
+    const m = currentSecret();
+    if (!m || m.state !== "active" || m.with !== dayFriend || !SECRETS[m.id][3]) return;
+    if (SECRETS[m.id][3](log.filter((e) => e.at >= m.at))) secretDone();
+  }
+  let telling = false;
+  async function tellSecret() {
+    const m = currentSecret();
+    if (telling || !m || m.state !== "done") return;
+    if (!selectedContact || selectedContact.recipientId !== m.with) return systemLine(`Öppna chatten med ${cap(m.name)} först.`);
+    telling = true;
+    const sent = await sendLine(`* ${me()} avslöjar ett hemligt uppdrag: [${SECRETS[m.id][0]}] *`);
+    telling = false;
+    if (!sent) return;
+    closePanel();
+    setSecret("told");
+    earnOnce("secret:" + m.key, SECRET_PAY);
+    achieve("agent");
+  }
+  function secretCard(who, name, mine) {
+    const id = secretByName(name);
+    const card = node("div", "wow-only wow-secret");
+    const head = node("div", "top");
+    const words = node("div");
+    words.append(node("small", "", "Hemligt uppdrag avslöjat"), node("strong", "", name));
+    head.append(icon("av-skuggposten"), words);
+    card.append(head);
+    if (id) {
+      card.append(node("p", "", mine ? `Ditt uppdrag: ${SECRETS[id][1]}` : SECRETS[id][2]));
+      const pay = node("p", "pay");
+      if (mine) pay.append("Du har tilldelats ", coins(SECRET_PAY), " och en vän som aldrig litar på dig igen.");
+      else pay.append(`${who} har tilldelats `, coins(SECRET_PAY), ". Du har tilldelats erfarenhet av människor.");
+      card.append(pay);
+    }
+    return card;
+  }
+  function secretQuest(m) {
+    const [title, text, , test] = SECRETS[m.id];
+    const done = m.state === "done";
+    const card = node("article", "quest secret");
+    const face = node("div", "wow-portrait");
+    face.append(icon("av-skuggposten"));
+    const info = node("div", "info");
+    const last = new Date(Date.UTC(1970, 0, 1 + m.ends)).toLocaleDateString("sv-SE", { weekday: "long", timeZone: "UTC" });
+    info.append(
+      node("small", "", `Skuggposten · Mål: ${cap(m.name)}`),
+      node("strong", "", title),
+      node("p", done ? "reply" : "", done ? `\u201dUppdraget är utfört. ${cap(m.name)} anar ingenting. Säg till när det ska fram.\u201d` : text)
+    );
+    const row = node("div", "row");
+    row.append(coins(SECRET_PAY), xpTag(XP.secret));
+    const button = (cls, label, fn) => {
+      const b = node("button", cls, label);
+      b.type = "button";
+      b.addEventListener("click", fn);
+      row.append(b);
+    };
+    if (done) button("ride", `Avslöja för ${cap(m.name)}`, tellSecret);
+    else {
+      if (test) row.append(node("span", "", "Räknas av sig själv"));
+      else button("ride", "Det lyckades", secretDone);
+      button("link", "Avstå", () => setSecret("dropped"));
+    }
+    info.append(row);
+    if (!done) info.append(node("p", "until", `Gäller till natten mot ${last}. Säg inget.`));
+    card.append(face, info);
+    card.tabIndex = -1;
+    return card;
   }
 
-  let lastSentAt = 0;
-  function questEvents(ping) {
-    groupCount++;
-    groupProgress();
-    if (ping.sender_id !== currentUser.id) {
-      if (lastSentAt && Date.now() - lastSentAt < 120000) progress("reply");
-      lastSentAt = 0;
-      return;
+  // ── Questkedjor ────────────────────────────────────────────
+  // En berättelse i taget, i egen takt. Nästa del låses upp när förra är klar,
+  // och nästa kedja börjar tidigast måndagen efter. Varje del:
+  // [questgivare, namn, uppdrag, replik, test]. Testet får händelserna sedan delen låstes upp.
+  const CHAINS = {
+    rakmackan: {
+      name: "Den försvunna räkmackan",
+      item: "beslagtagna-rakmackan",
+      parts: [
+        ["hamnfogden", "Brottsplatsen", "En räkmacka är borta. Skicka en bild på platsen där du senast åt.", "Spärra av. Ingen rör smulorna."],
+        ["skuggposten", "Anonymt vittne", "Någon såg något. Beskriv ett misstänkt signalement.", "Vit. Gul näbb. Inga ånger. Tack för tipset."],
+        ["paladoggen", "Spårhund", "Hitta och fotografera något ätbart.", "Jag hittade det först! Det är uppätet nu."],
+        ["kvack", "Förhöret", "Framför en formell anklagelse mot fiskmåsen från Feskekôrka.", "Den tilltalade svarade \u201dkrii\u201d. Det tas till protokollet."],
+        ["barbro", "Rättvisa skipas", "Avgör skuldfrågan genom en duell.", "Skyldig! Vem? Oklart. Men skyldig!", (log) => duels(log).length > 0],
+      ],
+    },
+    prod: {
+      name: "Fredag i Prod",
+      item: "skyddsamuletten",
+      parts: [
+        ["drottningen", "Det är en liten ändring", "Berätta vad du tänker göra idag. Låt lugn.", "En rad kod. Vad kan gå fel?"],
+        ["gnist", "Det ska låta så", "Visa något halvfärdigt.", "Vi släpper det! Lukten går över!"],
+        ["driftmagikern", "Larmet går", "Skicka en incidentrapport om något som gått fel.", "Jag ser det. Alla ser det."],
+        ["aggro", "Begränsa skadorna", "Ta en paus och drick något.", "Puls. Bra. Gå tillbaka in."],
+        ["cachetomten", "Problemet kvarstår", "Använd /wipe.", "Har du provat att tömma cachen? Jag har tömt cachen.", (log) => log.some((e) => e.mine && e.emote === "wipe")],
+        ["drottningen", "Allt enligt plan", "Skriv ett pressmeddelande om hur bra det gick.", "Strålande. Vi gör om det nästa fredag."],
+      ],
+    },
+    zingo: {
+      name: "Zingos nio liv",
+      item: "zingos-nad",
+      parts: [
+        ["nekromissen", "Var är katten?", "Ta reda på var Zingo är just nu. Är du inte där frågar du hans betjänt.", "Där är han. Eller var."],
+        ["skuggposten", "Övervakning", "Skaffa en färsk bild på Zingo utan att han märker något.", "Han märkte det. Han valde att låta det ske."],
+        ["pip", "Aktivitetsrapport", "Beskriv vad Zingo gör med exakt tre ord.", "SOVER. DÖMER. SOVER. NOTERAT."],
+        ["kvack", "Rättslig prövning", "Anklaga Zingo för ett brott. Motivera utförligt.", "Bevisningen är överväldigande. Han gäspade."],
+        ["gastkonto", "Åtal nedlagt", "Erkänn att du saknar behörighet att bestämma över katten.", "Ingen har den behörigheten. Vi har kollat."],
+      ],
+    },
+  };
+  const CHAIN_PAY = 25 * G;
+  const weekNumber = () => Math.floor((dayNumber() + 3) / 7); // måndag till söndag
+  // { id, step, at, done: [klara kedjor], week: veckan den senaste blev klar }
+  function currentChain() {
+    const c = store.get("chain", null) || { done: [] };
+    if (known(CHAINS, c.id)) return c;
+    const next = Object.keys(CHAINS).find((id) => !c.done.includes(id));
+    if (!next || c.week === weekNumber()) return null;
+    const fresh = { ...c, id: next, step: 0, at: Date.now() };
+    if (loaded) store.set("chain", fresh);
+    return fresh;
+  }
+  function chainStep() {
+    const c = currentChain();
+    if (!c) return;
+    const chain = CHAINS[c.id];
+    const [giver, title, , reply] = chain.parts[c.step];
+    achQueue.push([`${chain.name} · del ${c.step + 1} av ${chain.parts.length}`, title, reply, "av-" + giver]);
+    earnOnce(`step:${c.id}:${c.step}`, 0);
+    if (c.step + 1 < chain.parts.length) store.set("chain", { ...c, step: c.step + 1, at: Date.now() });
+    else {
+      store.set("chain", { done: c.done.concat(c.id), week: weekNumber() });
+      finishChain(c.id);
     }
-    lastSentAt = Date.now();
-    if (ping.type === "file") return progress("file");
-    const text = ping.content || "";
-    const roll = text.match(/^\* .+ slår (\d+) \(1–100\)\. \*$/);
-    if (roll) {
-      if (Number(roll[1]) > 90) progress("roll");
-    } else if (RE_LOOT.test(text)) progress("loot");
-    else if (RE_ACTION.test(text) && !RE_DING.test(text) && !RE_DUEL.test(text) && !RE_GOLD.test(text)) progress("emote");
-    const emojis = (text.match(/:e:[a-z-]+\/[a-zåäö-]+:/g) || []).length;
-    if (emojis) progress("emoji", emojis);
+    nextAchievement();
+    drawQuests();
+    if (panel && panel.id === "wow-log") openLog("chain");
+  }
+  function finishChain(id) {
+    const [name, rarity, details] = ITEMS[CHAINS[id].item];
+    if (!earnOnce("chain:" + id, CHAIN_PAY)) return;
+    stash({ id: "chain:" + id, name, rarity, details, at: new Date().toISOString() });
+    celebrateCatch({ pet: "it-" + CHAINS[id].item, name, rarity, text: details.match(/"(.+)"/)[1] }, `${CHAINS[id].name} är avslutad`);
+    achieve("saga");
+  }
+  function checkChain(log) {
+    const c = currentChain();
+    const test = c && CHAINS[c.id].parts[c.step][4];
+    if (test && test(log.filter((e) => e.at >= c.at))) chainStep();
+  }
+  // Kortet i questloggen, eller null om alla kedjor är klara.
+  function chainQuest() {
+    const c = currentChain();
+    if (!c) {
+      const left = Object.keys(CHAINS).length - ((store.get("chain", null) || { done: [] }).done.length);
+      return left ? node("p", "wait", "Kedjan är avslutad. Nästa börjar på måndag.") : null;
+    }
+    const chain = CHAINS[c.id];
+    const [giver, title, text, , test] = chain.parts[c.step];
+    const card = node("article", "quest chain");
+    const face = node("div", "wow-portrait");
+    face.append(icon("av-" + giver));
+    const info = node("div", "info");
+    info.append(node("small", "", `${AVATARS[giver][0]} · Del ${c.step + 1} av ${chain.parts.length}`), node("strong", "", title), node("p", "", text));
+    const row = node("div", "row");
+    row.append(xpTag(XP.step + (c.step + 1 === chain.parts.length ? XP.chain : 0)));
+    if (test) row.append(node("span", "", "Räknas av sig själv"));
+    else {
+      const b = node("button", "ride", "Klar, på heder och samvete");
+      b.type = "button";
+      b.addEventListener("click", chainStep);
+      row.append(b);
+    }
+    const steps = node("div", "steps");
+    steps.setAttribute("aria-hidden", "true");
+    chain.parts.forEach((_, i) => steps.append(node("i", i < c.step ? "on" : "")));
+    const prize = node("p", "prize q-" + RARITY[ITEMS[chain.item][1]]);
+    prize.append(icon("it-" + chain.item), "Belöning: ", node("b", "", ITEMS[chain.item][0]), " och ", coins(CHAIN_PAY));
+    info.append(row, steps, prize);
+    card.append(face, info);
+    card.tabIndex = -1;
+    return card;
+  }
+
+  // ── Questloggen ────────────────────────────────────────────
+  function openLog(focusId) {
+    const { s, head } = openPanel("wow-log", "Questloggen");
+    const q = questState();
+    const all = dailies(q);
+    const own = all.filter((x) => x.slot !== "group");
+    $("h2", head).after(node("span", "count", `${all.filter((x) => x.done).length} av ${all.length} klara`));
+    const body = node("div", "body");
+    const cards = new Map();
+    const secret = currentSecret();
+    if (secret) body.append(node("h3", "", "Endast för dina ögon"), secretQuest(secret), node("h3", "", "Dagens"));
+    all.forEach((x) => {
+      if (x.slot === "group") body.append(node("h3", "", "Tillsammans"));
+      const card = node("article", "quest" + (x.done ? " done" : ""));
+      const face = node("div", "wow-portrait");
+      face.append(icon("av-" + x.giver));
+      const info = node("div", "info");
+      info.append(
+        node("small", "", AVATARS[x.giver][0]),
+        node("strong", "", x.title),
+        node("p", x.done ? "reply" : "", x.done ? `\u201d${x.reply}\u201d` : x.text)
+      );
+      const row = node("div", "row");
+      row.append(coins(reward(x)), xpTag(XP[x.slot]));
+      if (x.done) row.append(node("b", "", "Klar"));
+      else if (x.test) row.append(node("span", "", "Räknas av sig själv"));
+      else {
+        const b = node("button", "ride", "Klar, på heder och samvete");
+        b.type = "button";
+        b.addEventListener("click", () => complete(x.id));
+        row.append(b);
+      }
+      if (!x.done && x.slot !== "group" && !q.swap) {
+        const b = node("button", "link", "Byt quest");
+        b.type = "button";
+        b.title = "En gång om dagen";
+        b.addEventListener("click", () => {
+          store.set("quests", { ...questState(), swap: x.slot });
+          drawQuests();
+          openLog();
+        });
+        row.append(b);
+      }
+      info.append(row);
+      card.append(face, info);
+      card.tabIndex = -1;
+      cards.set(x.id, card);
+      body.append(card);
+    });
+    const chain = chainQuest();
+    if (chain) {
+      const c = currentChain();
+      body.append(node("h3", "", c ? `Questkedja: ${CHAINS[c.id].name}` : "Questkedja"), chain);
+      cards.set("chain", chain);
+    }
+    const left = own.filter((x) => !x.done).length;
+    const foot = node("p", "foot", left ? "Klara dina två egna: " : "Båda egna klara. Nya quests vid midnatt.");
+    if (left) foot.append(coins(PAY.allQuests), ", en pryl, och nästa varelse blir minst sällsynt.");
+    s.append(body, foot);
+    s.showModal();
+    if (cards.has(focusId)) {
+      cards.get(focusId).focus();
+      cards.get(focusId).scrollIntoView({ block: "nearest" });
+    } else s.scrollTop = 0;
+    // Den här är klar så fort man tittar på den.
+    if (all.some((x) => x.id === "ingenting" && !x.done)) setTimeout(() => complete("ingenting"), 900);
   }
 
   COMMANDS.push(
@@ -2320,11 +3107,8 @@
     },
     {
       name: "quests",
-      summary: "visa dagens quests",
-      run(ctx) {
-        const rows = questList(questState()).map((x) => `${x.n >= x.max ? "[x]" : "[ ]"} ${x.text} (${x.n}/${x.max})`);
-        ctx.systemLine("Dagens quests\n" + rows.join("\n") + "\nAlla tre lockar fram något sällsynt.");
-      },
+      summary: "öppna questloggen",
+      run: () => openLog(),
     },
     {
       name: "vault",
@@ -2377,6 +3161,8 @@
     translate(on);
     toggleCommands(on);
     if (on) {
+      // Hämta rubrikskriften i förväg, så att den inte byts mitt i ett ding.
+      document.fonts.load("32px 'Treasure Trove'").catch(() => {});
       if (!zone) travel();
       if (currentUser) {
         if (!first) loadingScreen();

@@ -12,6 +12,8 @@ create table public.profiles (
   -- so new avatars can be added in the client without a migration.
   avatar text check (avatar is null or avatar ~ '^[a-z]{1,20}$'),
   wow_class text check (wow_class is null or wow_class ~ '^[a-z]{1,20}$'),
+  -- Shown to friends. The XP behind it lives in wow_saves (section 15).
+  wow_level smallint check (wow_level is null or wow_level between 1 and 90),
   created_at timestamptz default now() not null
 );
 
