@@ -859,14 +859,17 @@
   height: 21.33px;
   background: var(--ico) center / contain no-repeat;
 }
-[data-theme='wow'] #camera-btn { --ico: url('/assets/wow/icons/ui-camera.svg'); }
-[data-theme='wow'] #video-btn { --ico: url('/assets/wow/icons/ui-video.svg'); }
-[data-theme='wow'] #attach-btn { --ico: url('/assets/wow/icons/ui-attach.svg'); }
-[data-theme='wow'] #emoji-btn { --ico: url('/assets/wow/icons/ui-emoji.svg'); }
-[data-theme='wow'] .composer-send { --ico: url('/assets/wow/icons/ui-send.svg'); }
+[data-theme='wow'] #camera-btn { --ico: url('/assets/wow/art/ui-camera.png'); }
+[data-theme='wow'] #video-btn { --ico: url('/assets/wow/art/ui-video.png'); }
+[data-theme='wow'] #attach-btn { --ico: url('/assets/wow/art/ui-attach.png'); }
+[data-theme='wow'] #emoji-btn { --ico: url('/assets/wow/art/ui-emoji.png'); }
+[data-theme='wow'] #emoji-btn[aria-expanded='true'] { --ico: url('/assets/wow/art/ui-emoji-open.png'); }
+[data-theme='wow'] .composer-send { --ico: url('/assets/wow/art/ui-send.png'); }
 [data-theme='wow'] #settings-btn { display: inline-flex; --ico: url('/assets/wow/art/ui-cog.png'); }
 [data-theme='wow'] #settings-btn::before { width: 26px; height: 26px; }
-[data-theme='wow'] #gallery-btn { --ico: url('/assets/wow/icons/chest.svg'); }
+/* Målade bilder behöver mer plats än pixelikonerna för att synas ordentligt. */
+[data-theme='wow'] :is(#camera-btn, #video-btn, #attach-btn, #emoji-btn, #gallery-btn, .composer-send)::before { width: 30px; height: 30px; }
+[data-theme='wow'] #gallery-btn { --ico: url('/assets/wow/art/ui-loot.png'); }
 [data-theme='wow'] #disappearing-btn { --ico: url('/assets/wow/icons/hourglass.svg'); }
 [data-theme='wow'] #disappearing-btn:not(.active)::before { filter: grayscale(1); opacity: 0.7; }
 [data-theme='wow'] #logout-btn { --ico: url('/assets/wow/icons/ui-logout.svg'); }
@@ -876,7 +879,7 @@
   width: 85.33px;
   height: 85.33px;
   border: 0;
-  background: url('/assets/wow/icons/chest.svg') center / contain no-repeat;
+  background: url('/assets/wow/art/ui-loot.png') center / contain no-repeat;
 }
 [data-theme='wow'] #drop-zone .drop-icon .icon { display: none; }
 

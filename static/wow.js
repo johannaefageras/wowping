@@ -63,9 +63,11 @@
   };
 
   // Pixelikonerna byggs med scripts/build_wow_icons.py. Klasserna heter som ovan.
-  const PAINTED = ["backpack", "shop", "scroll", "lantern"];
+  const PAINTED = {
+    backpack: "ui-backpack", shop: "ui-shop", scroll: "ui-scroll", lantern: "ui-lantern", chest: "ui-loot", gloves: "ui-gloves",
+  };
   function icon(name, cls) {
-    if (PAINTED.includes(name)) name = "ui-" + name;
+    if (Object.hasOwn(PAINTED, name)) name = PAINTED[name];
     const img = new Image();
     img.alt = "";
     img.className = "wow-icon" + (cls ? " " + cls : "");
@@ -1166,6 +1168,7 @@
   more.setAttribute("aria-label", "Bild, video, fil och emoji");
   const showMore = (on) => more.setAttribute("aria-expanded", String(on));
   showMore(false);
+  if (isOn()) new Image().src = "/assets/wow/art/ui-emoji-open.png"; // annars blinkar knappen till första gången
   more.addEventListener("click", () => showMore(more.getAttribute("aria-expanded") !== "true"));
   $("#text-form").prepend(more);
   $("#text-form").addEventListener("submit", () => showMore(false));
@@ -1249,7 +1252,7 @@
     agent: ["Dubbelspel", "Klara ett hemligt uppdrag", "av-skuggposten"],
     fooled: ["Erfarenhet av människor", "Bli lurad av ett hemligt uppdrag", "av-gastkonto"],
     hoarder: ["Samlarproblem", "Hitta alla 16 prylar", "backpack"],
-    sink: ["Allt för ingenting", "Köp ingenting för tusen guld", "crate"],
+    sink: ["Allt för ingenting", "Köp ingenting för tusen guld", "ui-deluxe"],
     poke: ["Sluta peta", "Peta på ditt eget porträtt tills det tröttnar", "gloves"],
   };
   const toasts = node("div", "wow-only");
@@ -1422,8 +1425,8 @@
     drawWild();
   }
   const GOODS = [
-    { icon: "pizza", name: "Bete", price: 5 * G, text: "En kall pizzabit. Lockar fram nästa varelse direkt.", why: wildHere, do: () => lure(false) },
-    { icon: "gem", name: "Glittrigt bete", price: 20 * G, text: "Samma sak, men den som kommer är minst sällsynt.", why: wildHere, do: () => lure(true) },
+    { icon: "ui-bait", name: "Bete", price: 5 * G, text: "Bär med honung. Lockar fram nästa varelse direkt.", why: wildHere, do: () => lure(false) },
+    { icon: "ui-bait-glitter", name: "Glittrigt bete", price: 20 * G, text: "Samma sak, men den som kommer är minst sällsynt.", why: wildHere, do: () => lure(true) },
     {
       icon: "gloves",
       name: "Griphandskar",
@@ -1437,7 +1440,7 @@
       },
     },
     {
-      icon: "backpack",
+      icon: "ui-sack",
       name: "Mystisk påse",
       price: 15 * G,
       text: "En slumpad pryl. Handlaren vet inte heller vad det är.",
@@ -1447,7 +1450,7 @@
       },
     },
     {
-      icon: "hammer",
+      icon: "ui-repair",
       name: "Reparera rustningen",
       price: 75 * S,
       text: "Efter alla gånger du stod i elden.",
@@ -1457,7 +1460,7 @@
       },
     },
     {
-      icon: "crate",
+      icon: "ui-deluxe",
       name: "Ingenting, deluxe",
       price: 1000 * G,
       text: "Mer ingenting. Dyrare ingenting. Inga återköp.",
