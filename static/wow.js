@@ -1159,6 +1159,27 @@
   repBar.append(node("i"), node("span"));
   $("#chat-view > footer").prepend(repBar);
 
+  // På mobilen ligger kamera, video, fil och emoji bakom ett plus, så att allt får plats på en rad.
+  const more = node("button", "wow-only", "+");
+  more.id = "wow-more";
+  more.type = "button";
+  more.setAttribute("aria-label", "Bild, video, fil och emoji");
+  const showMore = (on) => more.setAttribute("aria-expanded", String(on));
+  showMore(false);
+  more.addEventListener("click", () => showMore(more.getAttribute("aria-expanded") !== "true"));
+  $("#text-form").prepend(more);
+  $("#text-form").addEventListener("submit", () => showMore(false));
+
+  // Är man längst ner i chatten stannar man där, även när kort, bilder eller fältet växer.
+  const feed = $("#chat-main");
+  let atEnd = true;
+  feed.addEventListener("scroll", () => (atEnd = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 60), { passive: true });
+  const stayAtEnd = new ResizeObserver(() => {
+    if (atEnd && isOn()) feed.scrollTop = feed.scrollHeight;
+  });
+  stayAtEnd.observe(feed);
+  stayAtEnd.observe($("#board"));
+
   function drawRep() {
     repBar.classList.toggle("empty", repCount == null);
     if (repCount == null || !selectedContact) return;
@@ -1989,6 +2010,50 @@
     dragon: ["Drakungen", "legendarisk", "Nyser eld. Ber om ursäkt."],
     moose: ["Fickälgen", "legendarisk", "Går i fickan. Hornen gör det inte."],
   };
+  // Smådjurens kort, i samma form som mountsens SHEETS. Komfort heter Mys här: ingen ska sitta på dem.
+  const PET_STATS = ["Fart", "Mys", "Lojalitet", "Kaos"];
+  const PET_SHEETS = {
+    squirrel: [4, "Träd", [80, 45, 30, 75], "Vinterförråd", "Gömmer tio nötter. Hittar tre. En är en skruv.", "Sitt eget minne"],
+    frog: [3, "Vatten och gräsmattor", [30, 20, 60, 15], "Stirra", "Fienden tittar bort först. Varje gång.", "Storkar"],
+    snail: [2, "Mark", [1, 25, 80, 5], "Spurt", "Syns bäst i efterhand.", "Salt"],
+    rabbit: [5, "Mark", [85, 90, 40, 70], "Förökning", "Kallar på förstärkning. En gång i månaden.", "Morötter på snöre"],
+    turtle: [9, "Mark och vatten", [5, 30, 85, 5], "Gå in", "Drar in huvudet tills mötet är slut.", "Att hamna på rygg"],
+    mouse: [3, "Väggar", [75, 55, 35, 45], "Smita", "Får plats i hål som inte finns.", "Zingo"],
+    duckling: [2, "Vatten", [35, 95, 100, 30], "Prägling", "Följer närmaste person. Även brevbäraren.", "Rulltrappor"],
+    pigeon: [6, "Flygande, motvilligt", [25, 15, 50, 55], "Leverans", "Brevet kommer fram. Till någon.", "Smulor"],
+    ladybug: [4, "Flygande", [30, 60, 45, 10], "Prickbelastning", "En prick till och den får gå hem.", "Poliskontroller"],
+    bumblebee: [7, "Flygande, trots allt", [40, 75, 70, 25], "Förnekelse", "Tyngdlagen gäller inte förrän någon läser upp den.", "Fysiklärare"],
+    butterfly: [5, "Flygande", [50, 40, 10, 35], "Omstart", "Går in i en puppa. Kommer ut med ny titel.", "Gamla foton"],
+    crab: [8, "Strand", [55, 5, 40, 80], "Sidosteg", "Undviker allt. Även framsteg.", "Raka korridorer"],
+    "baby-chick": [3, "Mark", [45, 90, 55, 85], "Raseri", "Anfaller med full kraft. Det känns nästan.", "Tupplurar"],
+    hamster: [6, "Hjul", [70, 85, 40, 60], "Hamstra", "Får in hela buffén i kinderna.", "Telefonsamtal"],
+    fox: [16, "Mark", [80, 50, 25, 70], "Tystnad", "Vägrar svara. Alla sjunger frågan i tre minuter.", "Norrmän"],
+    owl: [18, "Flygande, natt", [65, 45, 60, 20], "Döma", "Vrider huvudet trekvarts varv för att slippa se din kod.", "Morgonmöten"],
+    otter: [15, "Vatten", [60, 95, 90, 40], "Hålla handen", "Ingen driver iväg medan man sover.", "Någon annans snäcka"],
+    badger: [19, "Underjordisk", [30, 25, 75, 50], "Övertid", "Gräver vidare när alla andra har gått hem.", "Dagsljus"],
+    bat: [14, "Flygande, upp och ner", [75, 35, 50, 45], "Ekolod", "Skriker och väntar på svar. Som Ping, fast i en grotta.", "Lampan i hallen"],
+    puffin: [17, "Flygande och vatten", [55, 60, 65, 30], "Full näbb", "Bär tolv fiskar. Släpper ingen för att hälsa.", "Fiskmåsen från Feskekôrka"],
+    beaver: [20, "Vatten och byggplats", [25, 40, 85, 55], "Fördämning", "Stoppar flödet. Även ditt.", "Byggnadsnämnden"],
+    seal: [15, "Strand", [20, 80, 45, 5], "Ligga kvar", "Går inte att flytta. Går knappt att väcka.", "Högvatten"],
+    lamb: [14, "Mark", [60, 100, 70, 90], "Skutt", "Hoppar rakt upp. Landar någon annanstans.", "Grindar"],
+    chameleon: [16, "Träd", [10, 20, 35, 30], "Kamouflage", "Ser ut precis som en kameleont.", "Skotskrutigt"],
+    raccoon: [29, "Soptunnor", [65, 55, 20, 95], "Omfördelning", "Dina saker blir gemensamma.", "Lock med lås"],
+    "red-panda": [26, "Träd", [45, 95, 60, 40], "Hotfull pose", "Reser sig på bakbenen. Alla säger åååh.", "Att bli fotograferad"],
+    raven: [31, "Flygande", [75, 20, 55, 85], "Långt minne", "Vet vad du gjorde. Har berättat för de andra.", "Blanka saker"],
+    penguin: [28, "Is och vatten", [30, 70, 80, 35], "Magglid", "Kommer fram först. På mage, med värdigheten i behåll.", "Trappor"],
+    lynx: [30, "Mark", [80, 75, 50, 65], "Smyga", "Du hör den inte. Du ser bara rumpan vifta.", "Laserpekare"],
+    octopus: [32, "Vatten", [50, 30, 55, 75], "Multitaska", "Gör åtta saker samtidigt. Sju blir klara.", "Handskar"],
+    sloth: [27, "Träd", [0, 90, 70, 0], "Svarstid", "Undviker attacken genom att inte ha märkt den än.", "Deadlines"],
+    hermelin: [29, "Snö", [95, 50, 30, 90], "Alibi", "Var någon annanstans. Har papper på det.", "Sommaren"],
+    "american-bully": [44, "Soffan", [55, 100, 100, 60], "Lutning", "Lutar sig mot målet tills det ger med sig.", "Godis i någon annans ficka"],
+    "arctic-fox": [42, "Snö", [85, 70, 60, 45], "Norrsken", "Bländar alla. Väntar på applåder.", "Rullgardiner"],
+    wolf: [40, "Mark", [75, 85, 90, 70], "Yla", "Kallar på flocken. Flocken är du och mikron.", "Pling"],
+    "white-owl": [45, "Flygande, vinter", [70, 35, 50, 15], "Förutsägelse", "Vet hur det slutar. Blinkar två gånger.", "Följdfrågor"],
+    capybara: [43, "Vatten, helst varmt", [15, 95, 85, 0], "Totalt lugn", "All strid upphör inom tio meter.", "Att någon rör apelsinen"],
+    "zingo-pet": [59, "Tangentbord", [90, 60, 12, 100], "Skicka direkt", "Meddelandet går i väg. Det står jjjjjjjjj.", "En varmare laptop"],
+    dragon: [58, "Flygande, på prov", [60, 65, 95, 80], "Nysning", "Smälter isen. Och bordet. Förlåt.", "Peppar"],
+    moose: [57, "Ficka", [40, 80, 88, 55], "Kliva ur", "Hela Hisingen stannar. Den är sju centimeter hög.", "Trånga jeans"],
+  };
   // De första smådjuren är utbytta. Den som fångat ett sådant har kvar närmaste släkting.
   const OLD_PETS = {
     panda: "red-panda", clownfish: "puffin", bee: "bumblebee", pig: "badger", jellyfish: "seal", ghost: "raven",
@@ -1998,7 +2063,7 @@
   function critter(id) {
     const pet = known(CRITTERS, petId(id)) || "frog";
     const [name, rarity, text] = CRITTERS[pet];
-    return { name, rarity, text, pet };
+    return { name, rarity, text, pet, level: PET_SHEETS[pet][0] };
   }
   // Pings egna mounts. Id = filnamnet på Cloudinary. Alla kan ges bort med /loot
   // och det exakta namnet; de med gift dyker dessutom aldrig upp vilt.
@@ -2064,11 +2129,11 @@
   MOUNTS.ingenting.wish =
     "Vi önskar dig stort lycka till på dina äventyr i den sadeln. Du kommer att behöva det. Den sitter på en kartong.";
   const rank = (c) => cap(c.rarity) + (c.level ? ` · Level ${c.level}` : "");
-  function sheet(id) {
-    const [, type, values, skill, does, weak] = SHEETS[id];
+  function sheet(c) {
+    const [, type, values, skill, does, weak] = c.own ? SHEETS[c.own] : PET_SHEETS[c.pet];
     const box = node("div", "sheet");
     const bars = node("dl", "bars");
-    STATS.forEach((label, i) => {
+    (c.own ? STATS : PET_STATS).forEach((label, i) => {
       const bar = node("dd");
       const fill = node("i");
       fill.style.width = values[i] + "%";
@@ -2082,7 +2147,7 @@
       facts.append(node("dt", "", k), node("dd", "", v))
     );
     box.append(bars, facts);
-    if (MOUNTS[id].wish) box.append(node("p", "wish", MOUNTS[id].wish));
+    if (c.wish) box.append(node("p", "wish", c.wish));
     return box;
   }
 
@@ -2360,7 +2425,7 @@
         info.append(b);
       }
       show.replaceChildren(frame, info);
-      if (mine && c.own) show.append(sheet(c.own));
+      if (mine) show.append(sheet(c));
     }
     function shelf(label, cls, refs) {
       const grid = node("div", "shelf " + cls);

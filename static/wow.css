@@ -1047,8 +1047,6 @@
 [data-theme='wow'] #wow-stable .tab[aria-selected='true'] { background: var(--stone-hi); color: var(--fg); box-shadow: inset 0 -3px var(--fg); }
 [data-theme='wow'] #wow-stable .tab:focus-visible { outline-offset: -5px; }
 [data-theme='wow'] #wow-stable .shelf { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-[data-theme='wow'] #wow-stable .mounts .stall { aspect-ratio: 4 / 3; }
-[data-theme='wow'] #wow-stable .shelf.small { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
 [data-theme='wow'] #wow-stable .stall {
   display: grid;
   place-items: center;
@@ -1071,9 +1069,8 @@
   [data-theme='wow'] #wow-stable .frame img { width: 112px; height: 112px; }
   [data-theme='wow'] #wow-stable .frame b { font-size: 4rem; }
   [data-theme='wow'] #wow-stable .info strong { font-size: 1.15rem; }
-  [data-theme='wow'] #wow-stable .shelf { gap: 6px; }
+  [data-theme='wow'] #wow-stable .shelf { grid-template-columns: repeat(4, 1fr); gap: 6px; }
   [data-theme='wow'] #wow-stable .stall { padding: 3px; }
-  [data-theme='wow'] #wow-stable .mounts .stall { aspect-ratio: 1; }
   [data-theme='wow'] :is(#wow-stable, #wow-shop, #wow-bag, #wow-log) .count { white-space: nowrap; }
 }
 
@@ -1402,4 +1399,81 @@
   margin: 0 auto 12px;
   padding: 5px 16px 7px;
   background: hsl(226 40% 5% / 0.78);
+}
+
+/* --- Mobil: chatten får skärmen --- */
+[data-theme='wow'] #wow-more { display: none; }
+@media (max-width: 600px) {
+  /* Egen panel, påse och vänner ligger bakom listknappen, och öppnas över chatten. */
+  [data-theme='wow'] #app { position: relative; }
+  [data-theme='wow'] #app.chat-active.contacts-collapsed #sidebar { display: none; }
+  [data-theme='wow'] #app.chat-active:not(.contacts-collapsed) #sidebar {
+    position: absolute;
+    inset: 50px 0 0;
+    z-index: 20;
+    max-height: none;
+    border-bottom: 0;
+  }
+  [data-theme='wow'] #chat-header { height: 50px; padding: 0 10px 0 4px; gap: 4px; }
+  [data-theme='wow'] #mobile-contacts-toggle { border-color: transparent; border-radius: 0; color: var(--bronze-hi); }
+  [data-theme='wow'] #mobile-contacts-toggle[aria-expanded='true'] { background: var(--ink); border-color: var(--bronze); color: var(--fg); }
+
+  [data-theme='wow'] #chat-main { padding: 8px 8px 10px; }
+  [data-theme='wow'] #board { gap: 1px; }
+  [data-theme='wow'] .item:not(.system) { padding: 3px 28px 3px 6px; }
+  [data-theme='wow'] .item .dismiss-btn { top: 3px; right: 2px; }
+  [data-theme='wow'] .wow-ding { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 8px; margin: 4px 0; padding: 7px 10px 8px; }
+  [data-theme='wow'] .wow-ding strong { font-size: 1.3rem; }
+  [data-theme='wow'] .wow-ding span { flex: 0 0 100%; }
+
+  /* En rad: plus, text, skicka. Kamera, video, fil och emoji fälls ut med plus. */
+  [data-theme='wow'] #chat-view > footer { padding: 0 8px calc(8px + env(safe-area-inset-bottom)); }
+  [data-theme='wow'] #wow-rep { margin: 0 -8px 8px; }
+  [data-theme='wow'] #text-form { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: end; gap: 6px; }
+  [data-theme='wow'] #composer-toolbar,
+  [data-theme='wow'] .composer-meta { display: contents; }
+  [data-theme='wow'] #text-input { grid-area: 1 / 2; min-height: 44px; padding: 9px 10px; }
+  [data-theme='wow'] #text-input:placeholder-shown { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  [data-theme='wow'] .composer-send { grid-area: 1 / 3; width: 44px; height: 44px; }
+  [data-theme='wow'] #wow-more {
+    grid-area: 1 / 1;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0 0 3px;
+    font: 400 1.7rem / 1 var(--font-primary);
+    color: var(--bronze-hi);
+    background: var(--ink);
+    border: 2px solid var(--bronze);
+    cursor: pointer;
+  }
+  [data-theme='wow'] #wow-more[aria-expanded='true'] { color: var(--fg); border-color: var(--fg); }
+  [data-theme='wow'] .composer-actions { grid-area: 2 / 1 / 3 / 4; }
+  [data-theme='wow'] #wow-more[aria-expanded='false'] ~ #composer-toolbar .composer-actions { display: none; }
+}
+
+/* Kortet i stallet på mobilen: egenskaperna två och två, så att hyllan syns direkt. */
+@media (max-width: 600px) {
+  [data-theme='wow'] #wow-stable .tab { padding-inline: 4px; font-size: 0.95rem; white-space: nowrap; }
+  [data-theme='wow'] #wow-stable .bars { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px 8px; font-size: 0.82rem; }
+  [data-theme='wow'] #wow-stable .bars dd { gap: 5px; }
+  [data-theme='wow'] #wow-stable .bars dd:nth-of-type(odd) { margin-right: 6px; }
+  [data-theme='wow'] #wow-stable .facts { font-size: 0.85rem; }
+  [data-theme='wow'] #wow-stable .facts :is(dt, dd) { display: inline; line-height: 1.5; }
+  [data-theme='wow'] #wow-stable .facts dt::after { content: ' '; }
+  [data-theme='wow'] #wow-stable .facts dd::after { content: '\A'; white-space: pre; }
+}
+
+/* Handlaren på mobilen: mynten får en egen rad, annars knuffar en full börs ut Stäng ur rutan. */
+@media (max-width: 600px) {
+  [data-theme='wow'] #wow-shop header { flex-wrap: wrap; gap: 4px 12px; }
+  [data-theme='wow'] #wow-shop header .count { order: 1; flex: 0 0 100%; }
+  [data-theme='wow'] :is(#wow-stable, #wow-shop, #wow-bag, #wow-log)[open] { overflow-x: hidden; }
+}
+@media (max-width: 370px) {
+  [data-theme='wow'] #wow-shop li { grid-template-columns: 36px 1fr auto; gap: 10px; }
+  [data-theme='wow'] #wow-shop .pic { width: 36px; height: 36px; }
+  [data-theme='wow'] #wow-shop li strong { font-size: 0.95rem; }
+  [data-theme='wow'] #wow-shop .ride { padding-inline: 10px; }
 }
